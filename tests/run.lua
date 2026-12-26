@@ -1144,6 +1144,18 @@ end },
     W.results = {}; search(core) -- Stratholme alone, nobody: Strat is gone, Brd stays
     eq(W.searches[#W.searches].ids[1], 2); eq(text(ui):find("Strat", 1, true), nil); eq(text(ui):find("Brd", 1, true) ~= nil, true)
 end },
+{ "Any for my level searches the dungeons for your level, at any level, and every level where none fit", function()
+    local core, ui = boot(); W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    local oldLevel = _G.UnitLevel
+    for _, case in ipairs({ { 58, 2 }, { 5, 3 } }) do
+        _G.UnitLevel = function() return case[1] end; fire("PLAYER_LEVEL_UP"); core.char.activityID = nil; core.wanted = nil
+        local _, list = core:WantedActivities(); eq(#list, case[2])
+        core.status = nil; core:Refresh(); local s = W.searches[#W.searches]; eq(#s.ids, case[2])
+        eq(ui.ActivityText(core):find("Any for my level", 1, true) ~= nil, true)
+        fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); flush()
+    end
+    _G.UnitLevel = oldLevel
+end },
 { "browsing any type of activity without being listed; every level on request", function()
     local core, ui = boot(); W.raids = true; W.listed = false; eq(ui.ActivityText(core), "Dungeons: Any for my level")
     eq(#select(2, core:WantedActivities()), 2) -- Deadmines is too low

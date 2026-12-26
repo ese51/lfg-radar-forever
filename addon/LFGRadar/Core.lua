@@ -53,6 +53,10 @@ local function activityList(categoryID, activityID, everyLevel)
         list[1] = activityID
     else
         for _, activity in ipairs(Adapter.Activities(categoryID, everyLevel)) do list[#list + 1] = activity.id end
+        -- a level with no dungeon suggested for it (under 13, or between ranges): every level rather than nothing
+        if #list == 0 and not everyLevel then
+            for _, activity in ipairs(Adapter.Activities(categoryID, true)) do list[#list + 1] = activity.id end
+        end
     end
     for _, id in ipairs(list) do wanted[id] = true end
     return wanted, list

@@ -5,9 +5,10 @@ Fields to copy into the project form. The description starts below the line.
 - **Name:** LFG Radar
 - **Summary:** See which tanks, healers, DPS and groups are looking for your dungeon in the LFG tool at a glance, with role counts, class colors and one-click whispers.
 - **Logo:** `release/logo.png`
-- **File:** `release/LFGRadar-0.2.51.zip`
+- **File:** `release/LFGRadar-0.2.52.zip`
 - **Supported version:** WoW Forever 1.60.1
 - **Release type:** Beta
+- **Changelog (0.2.52):** "Any for my level" no longer fails at levels with no dungeon suggested (under 13, or between ranges): it searches every dungeon there instead.
 - **Changelog (0.2.51):** Your listing is easier to change. Clicking the dungeon name at the top opens it with a list of tick boxes, so you can pick several dungeons; a new listing starts with the dungeon the window shows already ticked. List Self opens and closes the listing panel. List Me and Update Listing also refresh the search right away. Every dropdown now has LFG Radar's own look and follows the Text size setting. The whisper window gets a Clear all button (click twice). Ticks no longer reset while you are listed.
 - **Changelog (0.2.41):** An Invite button in the whisper window, beside Send, invites the person you are talking to.
 - **Changelog (0.2.40):** The button that posts your listing reads List Me, List Group in a group, or Update Listing once you are listed.
