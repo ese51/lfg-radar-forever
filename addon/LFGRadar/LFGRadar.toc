@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: LFG Radar
+## Notes: Shows who is looking for your dungeon in the LFG tool, in chat and among other LFG Radar users.
+## Author: ese51
+## Version: 0.2.51
+## SavedVariables: LFGRadarDB
+## SavedVariablesPerCharacter: LFGRadarCharDB
+
+Logic.lua
+Chat.lua
+Adapter.lua
+Peers.lua
+Link.lua
+Theme.lua
+UI.lua
+Listing.lua
+Core.lua

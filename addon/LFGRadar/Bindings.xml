@@ -1,0 +1,9 @@
+<Bindings>
+	<Binding name="LFGRADAR_TOGGLE" category="LFG Radar">LFGRadar_Binding("toggle")</Binding>
+	<Binding name="LFGRADAR_FOCUS" category="LFG Radar">LFGRadar_Binding("focus")</Binding>
+	<Binding name="LFGRADAR_REFRESH" category="LFG Radar">LFGRadar_Binding("refresh")</Binding>
+	<Binding name="LFGRADAR_WHISPERS" category="LFG Radar">LFGRadar_Binding("whispers")</Binding>
+	<Binding name="LFGRADAR_SETTINGS" category="LFG Radar">LFGRadar_Binding("settings")</Binding>
+	<Binding name="LFGRADAR_UP" category="LFG Radar">LFGRadar_Binding("up")</Binding>
+	<Binding name="LFGRADAR_DOWN" category="LFG Radar">LFGRadar_Binding("down")</Binding>
+</Bindings>
