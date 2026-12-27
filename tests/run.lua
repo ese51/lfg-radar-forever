@@ -280,20 +280,19 @@ end },
     ui.frame:Trigger("OnMouseWheel", 1)
     eq(ui.rows[1], row); eq(row.header.shown, true); eq(row.player.shown, false)
 end },
-{ "solid repaint clears persistent gradients on both refresh plates and pooled rows", function()
+{ "buttons repaint as one capsule, faded while busy", function()
     local core, ui = boot()
     local C = W.ns.Theme.Color
     local function solid(texture, color)
         eq(texture.gradient, nil)
-        for i = 1, 4 do
-            eq(texture.vertexColor[i], 1)
-            eq(texture.color[i], color[i])
-        end
+        for i = 1, 4 do eq(texture.vertexColor[i], 1); eq(texture.color[i], color[i]) end
     end
-    local disabled = { .090, .082, .071, .85 }
-    assert(ui.refresh.plate.gradient)
+    -- buttons are capsules: one colour across their three pieces, changing with the state
+    local function fill(button) return button.shape.pieces[1].vertexColor end
+    local ready = fill(ui.refresh)[4]
     core:Refresh(); flush()
-    solid(ui.refresh.plate, disabled)
+    for _, piece in ipairs(ui.refresh.shape.pieces) do eq(piece.vertexColor[4], fill(ui.refresh)[4]) end
+    eq(fill(ui.refresh)[4] < ready, true) -- busy: faded
     local zebra = ui.rows[3]
     assert(zebra.bg.gradient)
     post{ name = "First", t = true }; post{ name = "Second", t = true }
@@ -321,9 +320,9 @@ end },
     party(ME, D2)
     ui:ToggleMini()
     local mini = ui.miniRows.DAMAGER
-    assert(ui.miniRefresh.plate.gradient and mini.bg.gradient)
+    assert(mini.bg.gradient)
     core:Refresh(); flush()
-    solid(ui.miniRefresh.plate, disabled)
+    eq(fill(ui.miniRefresh)[4] < 1, true)
     party(ME, D2, D3)
     solid(mini.bg, C.filled)
 end },

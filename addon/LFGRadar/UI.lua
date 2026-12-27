@@ -67,7 +67,9 @@ local function listMenu(owner, populate)
                     -- several, an on/off switch for a setting, or a thin line between groups
                     row.check = Theme.CheckBox(row, 12)
                     row.box, row.mark, row.dash = row.check.ring, row.check.mark, row.check.dash
-                    row.dot = Theme.Texture(row, "OVERLAY", C.gold); row.dot:SetSize(6, 6)
+                    -- the picked one of several: a gold tick before it, as in Apple's menus
+                    row.dot = row:CreateTexture(nil, "OVERLAY"); row.dot:SetTexture("Interface\\AddOns\\LFGRadar\\media\\check-mark")
+                    row.dot:SetSize(12, 12); row.dot:SetVertexColor(unpack(C.gold))
                     row.switch = Theme.Switch(row, 22, 12)
                     row.rule = Theme.Texture(row, "ARTWORK", C.goldRule); row.rule:SetHeight(1)
                     row.rule:SetPoint("LEFT", 4, 0); row.rule:SetPoint("RIGHT", -4, 0)
@@ -85,7 +87,7 @@ local function listMenu(owner, populate)
                     row.check:SetShown(box and not item.radio)
                     if box and not item.radio then row.check:SetState(state); row.check:SetPoint("LEFT", 4 + indent, 0) end
                     row.dot:SetShown(item.radio and state == true or false)
-                    row.dot:ClearAllPoints(); row.dot:SetPoint("LEFT", 7 + indent, 0)
+                    row.dot:ClearAllPoints(); row.dot:SetPoint("LEFT", 4 + indent, 0)
                     row.switch:SetShown(item.switch == true)
                     if item.switch then row.switch:SetState(state); row.switch:SetPoint("RIGHT", -4, 0) end
                     row.rule:SetShown(item.divider == true)
@@ -994,9 +996,8 @@ function UI:Row(index)
     local pill = CreateFrame("Frame", nil, header)
     pill:SetSize(20, 13)
     pill:SetPoint("RIGHT", -4, 0)
-    header.pillEdge = Theme.Fill(pill, "BACKGROUND")
-    header.pillFill = Theme.Texture(pill, "BORDER")
-    Theme.Inset(header.pillFill, pill, 1)
+    -- the count sits in a capsule, as Apple shows a badge
+    header.pillShape = Theme.Capsule(pill, "BORDER")
     header.count = Theme.Font(pill, nil, C.pillText, "CENTER")
     header.count:SetPoint("CENTER")
     header.filled = Theme.Font(header, "GameFontDisableSmall", C.check)
@@ -1194,8 +1195,7 @@ function UI:PaintLine(row, line)
         header.label:SetTextColor(unpack(needed and C.gold or filled and C.filledText or C.primary))
         header.filled:SetShown(filled)
         header.check:SetShown(filled)
-        header.pillEdge:SetColorTexture(unpack(needed and C.pillEdge or C.filledEdge))
-        header.pillFill:SetColorTexture(unpack(needed and C.pill or C.filledPill))
+        header.pillShape:SetColor(unpack(needed and { 1, .82, .25, .22 } or { 1, 1, 1, .06 }))
         header.count:SetText(line.count)
         header.count:SetTextColor(unpack(needed and C.pillText or filled and C.filledText or C.primary))
     elseif line.group then
@@ -2064,7 +2064,7 @@ function UI:CreateWhispers()
         f.names[i] = b
     end
     -- Clear all: every conversation and its history, after a second click to make sure.
-    local clear = Theme.Chrome(f, 110, 20, true)
+    local clear = Theme.Chrome(f, 110, 20) -- not the main action: a quiet button
     clear:SetPoint("BOTTOMLEFT", 10, 10)
     clear.label = Theme.Font(clear.content, "GameFontNormalSmall", C.pillText)
     clear.label:SetPoint("CENTER")
@@ -2113,8 +2113,8 @@ function UI:CreateWhispers()
     -- The message box wraps and grows, so the whole message can be read before it is sent.
     local field = CreateFrame("Frame", nil, f, "BackdropTemplate")
     field:SetPoint("BOTTOMLEFT", 128, 10)
-    Theme.Fill(field, "BACKGROUND", { 0, 0, 0, .6 })
-    Theme.Rule(field, "BOTTOM", C.gold, 1)
+    -- a rounded field, as Apple draws a text box
+    Theme.Rounded(field, "BACKGROUND", 0, "round-fill", 6):SetColor(1, 1, 1, .07)
     f.field = field
     local box = CreateFrame("EditBox", nil, field)
     box:SetPoint("TOPLEFT", 6, -4)
@@ -2170,7 +2170,7 @@ function UI:CreateWhispers()
     action(sendButton, "Send this whisper", send)
     f.send = sendButton
     -- Invite the person in this conversation to your group (only on your click).
-    local invite = Theme.Chrome(f, 52, 20, true)
+    local invite = Theme.Chrome(f, 52, 20)
     invite:SetPoint("RIGHT", sendButton, "LEFT", -6, 0)
     invite.label = Theme.Font(invite.content, "GameFontNormalSmall", C.pillText)
     invite.label:SetPoint("CENTER")

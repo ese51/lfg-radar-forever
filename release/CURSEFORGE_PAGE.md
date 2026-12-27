@@ -5,9 +5,11 @@ Fields to copy into the project form. The description starts below the line.
 - **Name:** LFG Radar
 - **Summary:** See which tanks, healers, DPS and groups are looking for your dungeon in the LFG tool at a glance, with role counts, class colors and one-click whispers.
 - **Logo:** `release/logo.png`
-- **File:** `release/LFGRadar-0.2.62.zip`
+- **File:** `release/LFGRadar-0.2.64.zip`
 - **Supported version:** WoW Forever 1.60.1
 - **Release type:** Beta
+- **Changelog (0.2.64):** A thinner, lighter Refresh arrow.
+- **Changelog (0.2.63):** A cleaner, Apple-inspired look across the addon: rounded windows, capsule-shaped buttons with one gold main action, rounded text boxes, rounded count badges and a tick beside the picked item in lists.
 - **Changelog (0.2.62):** A cleaner look for tick boxes: rounded, filled gold with a tick when on, and an "All" box at the top of each list that shows a dash when only some are ticked. "Show activities for every level" is an on/off switch at the top of the dungeon lists. LFG Radar opens empty when you are not listed, and the note about which dungeon an invite is for only shows while you are looking for a group. LFG Radar can also show listings that LayerCake users pass on from other shards (it only reads them, never sends). Raids show their open places properly, and the whisper window no longer opens empty once 25 conversations are kept.
 - **Changelog (0.2.52):** "Any for my level" no longer fails at levels with no dungeon suggested (under 13, or between ranges): it searches every dungeon there instead.
 - **Changelog (0.2.51):** Your listing is easier to change. Clicking the dungeon name at the top opens it with a list of tick boxes, so you can pick several dungeons; a new listing starts with the dungeon the window shows already ticked. List Self opens and closes the listing panel. List Me and Update Listing also refresh the search right away. Every dropdown now has LFG Radar's own look and follows the Text size setting. The whisper window gets a Clear all button (click twice). Ticks no longer reset while you are listed.
@@ -69,6 +71,7 @@ It is made for WoW Forever.
 
 - **Replaces the LFG window.** The I key and the game's LFG button open LFG Radar, with the game's own sounds. You can switch this off in settings, and in combat the game's window opens as usual.
 - **My listing.** List yourself, update or delist, with activities, roles, playstyle, voice chat, new players welcome and a comment.
+- **A clean, modern look** inspired by Apple's design: rounded windows, pill-shaped buttons with one gold main button per window, rounded tick boxes and on/off switches.
 - **Opens fresh.** When you are not listed, LFG Radar opens empty, so you only see what you search for.
 - **Easy lists.** Dungeon and class lists have one "All" box at the top: tick it for everything, untick it for nothing, and it shows a dash when only some are ticked. "Show activities for every level" is an on/off switch at the top of the dungeon lists.
 - **Browse** any dungeon, raid, quest, zone, battleground or custom activity, listed for it or not, and go back with one click.

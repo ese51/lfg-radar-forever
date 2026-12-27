@@ -494,6 +494,9 @@ function UI:CreateWho()
     box:SetSize(200, 20)
     box:SetPoint("TOPLEFT", 18, -32)
     box:SetMaxLetters(100)
+    -- a rounded field, as Apple draws a text box, in place of the game's bevelled one
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do if box[key] then box[key]:Hide() end end
+    Theme.Rounded(box, "BACKGROUND", 0, "round-fill", 6, -4):SetColor(1, 1, 1, .07)
     f.box = box
     local go = Theme.Chrome(f, 50, 20, true)
     go:SetPoint("LEFT", box, "RIGHT", 8, 0)

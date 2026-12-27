@@ -40,13 +40,15 @@ local assets = {
     ["play-carry"] = { WHITE, [[<path fill="#080604" stroke="#080604" stroke-width="2.2" stroke-linejoin="round" d="M6.9 13.5 3.5 11.4l1.2-1-2.6-2.2 1.4-1L1.4 3.2c3 .8 4.8 2.9 5.5 6.2zm2.2 0 3.4-2.1-1.2-1 2.6-2.2-1.4-1 2.1-4c-3 .8-4.8 2.9-5.5 6.2zM8 2.1 9.6 4.2 8 5.9 6.4 4.2z"/> <path fill="#bf6bff" d="M6.9 13.5 3.5 11.4l1.2-1-2.6-2.2 1.4-1L1.4 3.2c3 .8 4.8 2.9 5.5 6.2z"/> <path fill="#e7bdff" d="M1.9 3.7c2.2.8 3.6 2.3 4.3 4.5-1.7-1.1-3.1-2.5-4.3-4.5z"/> <path fill="#9c42e8" d="M9.1 13.5l3.4-2.1-1.2-1 2.6-2.2-1.4-1 2.1-4c-3 .8-4.8 2.9-5.5 6.2z"/> <polygon fill="#fff0a6" points="8,2.1 9.6,4.2 8,5.9 6.4,4.2"/>]] },
     ["OptionsIcon-Brown"] = { {1, .9, .66}, [[<path fill="#080604" stroke="#080604" stroke-width="2.1" stroke-linejoin="round" d="M7.06 3.60L7.17 1.65L8.83 1.65L8.94 3.60L10.45 4.22L11.90 2.93L13.07 4.10L11.78 5.55L12.40 7.06L14.35 7.17L14.35 8.83L12.40 8.94L11.78 10.45L13.07 11.90L11.90 13.07L10.45 11.78L8.94 12.40L8.83 14.35L7.17 14.35L7.06 12.40L5.55 11.78L4.10 13.07L2.93 11.90L4.22 10.45L3.60 8.94L1.65 8.83L1.65 7.17L3.60 7.06L4.22 5.55L2.93 4.10L4.10 2.93L5.55 4.22Z"/> <path fill="#cfc7b8" d="M7.06 3.60L7.17 1.65L8.83 1.65L8.94 3.60L10.45 4.22L11.90 2.93L13.07 4.10L11.78 5.55L12.40 7.06L14.35 7.17L14.35 8.83L12.40 8.94L11.78 10.45L13.07 11.90L11.90 13.07L10.45 11.78L8.94 12.40L8.83 14.35L7.17 14.35L7.06 12.40L5.55 11.78L4.10 13.07L2.93 11.90L4.22 10.45L3.60 8.94L1.65 8.83L1.65 7.17L3.60 7.06L4.22 5.55L2.93 4.10L4.10 2.93L5.55 4.22Z"/> <circle cx="8" cy="8" r="4.3" fill="#f7f2e6"/> <path fill="#cfc7b8" d="M11 5a4.3 4.3 0 0 1-6 6z"/> <circle cx="8" cy="8" r="2.4" fill="#080604"/>]] },
     ["INV_Misc_Spyglass_03"] = { {1, 1, 1}, [[<rect width="16" height="16" fill="#382a26"/><path stroke="#b28448" stroke-width="4" d="M3 13 12 4"/><path stroke="#ecc480" stroke-width="4" d="m8 6 3 3m-1-7 4 4"/><path stroke="#a5cee4" stroke-width="2.5" d="m11 2 3 3"/>]] },
-    ["UI-RefreshButton"] = { WHITE, [[<path fill="#080604" stroke="#080604" stroke-width="2.2" stroke-linejoin="round" d="M8 1.9a6.1 6.1 0 1 0 5.9 7.5l-2.2-.6a3.8 3.8 0 1 1-.8-3.4L9.2 6.6h5V1.6l-1.6 1.7A6 6 0 0 0 8 1.9z"/> <path fill="#ffd53d" d="M8 1.9a6.1 6.1 0 1 0 5.9 7.5l-2.2-.6a3.8 3.8 0 1 1-.8-3.4L9.2 6.6h5V1.6l-1.6 1.7A6 6 0 0 0 8 1.9z"/> <path fill="#fff4ad" d="M8 1.9A6.1 6.1 0 0 0 1.9 8h2.3A3.8 3.8 0 0 1 8 4.2z"/>]] },
+    ["UI-RefreshButton"] = { WHITE, [[<path fill="none" stroke="#080604" stroke-width="3.2" stroke-linecap="round" d="M13.2 9.4A5.4 5.4 0 1 1 11.3 3.8"/> <path fill="#080604" stroke="#080604" stroke-width="1.6" stroke-linejoin="round" d="M10.2 6.4h3.9V2.5z"/> <path fill="none" stroke="#ffd53d" stroke-width="1.7" stroke-linecap="round" d="M13.2 9.4A5.4 5.4 0 1 1 11.3 3.8"/> <path fill="#ffd53d" d="M10.2 6.4h3.9V2.5z"/>]] },
     ["ChatFrameExpandArrow"] = { WHITE, [[<path fill="currentColor" d="m5 3 6 5-6 5z"/>]] },
     ["ReadyCheck-Ready"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.8" d="m2 8 4 4 8-8"/>]] },
     ["ReadyCheck-NotReady"] = { WHITE, [[<path stroke="currentColor" stroke-width="2.5" d="m3 3 10 10m0-10L3 13"/>]] },
     ["UI-RaidTargetingIcon_1"] = { {1, .85, .2}, [[<path fill="currentColor" d="m8 1 2.1 4.6 5 .6-3.700 3.400 1 5L8 12.100 3.600 14.600l1-5L.900 6.200l5-.600z"/>]] },
     ["ReadyCheck-Waiting"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.2" d="M4 5a4 3 0 1 1 8 0c0 3-4 2-4 5"/><circle fill="currentColor" cx="8" cy="13" r="1.2"/>]] },
     ["UI-ChatIcon-Chat-Up"] = { {.85, .8, .7}, [[<path fill="#080604" stroke="#080604" stroke-width="2.2" stroke-linejoin="round" d="M2.6 2.4h10.8a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.6l-3.4 3.3v-3.3h-.6a1 1 0 0 1-1-1V3.4a1 1 0 0 1 1-1z"/> <path fill="#fff3d6" d="M2.6 2.4h10.8a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.6l-3.4 3.3v-3.3h-.6a1 1 0 0 1-1-1V3.4a1 1 0 0 1 1-1z"/> <path fill="#d6c29a" d="M1.6 8.3h12.8v1.3a1 1 0 0 1-1 1H6.6l-3.4 3.3v-3.3h-.6a1 1 0 0 1-1-1z"/> <circle cx="5.2" cy="6.2" r="1" fill="#4f3e24"/> <circle cx="8" cy="6.2" r="1" fill="#4f3e24"/> <circle cx="10.8" cy="6.2" r="1" fill="#4f3e24"/>]] },
+    ["round-fill"] = { WHITE, [[<rect width="16" height="16" rx="4" fill="currentColor"/>]] },
+    ["round-ring"] = { WHITE, [[<rect x=".25" y=".25" width="15.5" height="15.5" rx="3.75" fill="none" stroke="currentColor" stroke-width=".5"/>]] },
     ["check-fill"] = { WHITE, [[<rect x=".5" y=".5" width="15" height="15" rx="3.5" fill="currentColor"/>]] },
     ["check-ring"] = { WHITE, [[<rect x="1.25" y="1.25" width="13.5" height="13.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>]] },
     ["check-mark"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m4 8.25 2.75 2.75L12 5"/>]] },
@@ -76,9 +78,16 @@ local function drawTexture(region, id, x, y, w, h)
         local viewBox = { c[1] * 16, c[3] * 16, (c[2] - c[1]) * 16, (c[4] - c[3]) * 16 }
         -- WoW rotation uses a y-up coordinate system.
         local degrees = -(region.rotation or 0) * 180 / math.pi
-        write(('<g transform="rotate(%.3f %.3f %.3f)"><svg x="%.3f" y="%.3f" width="%.3f" height="%.3f" viewBox="%s" style="color:%s"><title>%s</title>%s</svg></g>')
+        -- A full-colour icon given a vertex colour is multiplied by it in the game, as here.
+        local v, body = region.vertexColor, asset[2]
+        if v and not body:find("currentColor", 1, true) and (v[1] < 1 or v[2] < 1 or v[3] < 1) then
+            write(('<defs><filter id="%sv"><feColorMatrix type="matrix" values="%.3f 0 0 0 0 0 %.3f 0 0 0 0 0 %.3f 0 0 0 0 0 %.3f 0"/></filter></defs>')
+                :format(id, v[1], v[2], v[3], v[4] or 1))
+            body = ('<g filter="url(#%sv)">%s</g>'):format(id, body)
+        end
+        write(('<g transform="rotate(%.3f %.3f %.3f)"><svg x="%.3f" y="%.3f" width="%.3f" height="%.3f" viewBox="%s" preserveAspectRatio="none" style="color:%s"><title>%s</title>%s</svg></g>')
             :format(degrees, x + w / 2, y + h / 2, x, y, w, h, table.concat(viewBox, " "),
-                tint(asset[1], region.vertexColor or WHITE, region.desaturated), escape(key), asset[2]))
+                tint(asset[1], region.vertexColor or WHITE, region.desaturated), escape(key), body))
     end
 end
 

@@ -258,35 +258,97 @@ function Theme.Chevron(parent, size, color)
     return tex
 end
 
-function Theme.Window(frame)
-    frame:SetBackdrop({
-        bgFile = WHITE,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    frame:SetBackdropColor(unpack(C.frame))
-    local halo = Theme.Texture(frame, "BACKGROUND", C.shadow, -8)
-    Theme.Inset(halo, frame, -2)
-
-    local border = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    border:SetAllPoints()
-    border:SetFrameLevel(frame:GetFrameLevel() + 10)
-    border:EnableMouse(false)
-    border:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
-    border:SetBackdropBorderColor(unpack(C.border))
+-- A rounded rectangle of any size, from one texture cut in nine: the corners keep their curve, the
+-- edges and middle stretch. radius in pixels; inset moves it in (or out, when negative) from parent's edges.
+local SLICE = .25 -- the corner's share of the texture (16 of 64 pixels)
+function Theme.Rounded(parent, layer, sublevel, file, radius, inset)
+    local r = { pieces = {} }
+    inset = inset or 0
+    local a, b = SLICE, 1 - SLICE
+    local function piece(l, rr, top, bottom)
+        local tex = parent:CreateTexture(nil, layer, nil, sublevel)
+        tex:SetTexture(MEDIA .. file)
+        tex:SetTexCoord(l, rr, top, bottom)
+        r.pieces[#r.pieces + 1] = tex
+        return tex
+    end
+    local tl, tr = piece(0, a, 0, a), piece(b, 1, 0, a)
+    local bl, br = piece(0, a, b, 1), piece(b, 1, b, 1)
+    for _, c in ipairs({ tl, tr, bl, br }) do c:SetSize(radius, radius) end
+    tl:SetPoint("TOPLEFT", parent, "TOPLEFT", inset, -inset)
+    tr:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -inset, -inset)
+    bl:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", inset, inset)
+    br:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
+    local top = piece(a, b, 0, a); top:SetPoint("TOPLEFT", tl, "TOPRIGHT"); top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+    local bottom = piece(a, b, b, 1); bottom:SetPoint("TOPLEFT", bl, "TOPRIGHT"); bottom:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
+    local left = piece(0, a, a, b); left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); left:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
+    local right = piece(b, 1, a, b); right:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
+    local middle = piece(a, b, a, b); middle:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); middle:SetPoint("BOTTOMRIGHT", br, "TOPLEFT")
+    function r:SetColor(...) for _, p in ipairs(self.pieces) do p:SetVertexColor(...) end end
+    function r:SetShown(on) for _, p in ipairs(self.pieces) do p:SetShown(on) end end
+    return r
 end
 
+-- A capsule (fully rounded ends) of any width, from the switch track cut in three: Apple's button shape.
+function Theme.Capsule(parent, layer, sublevel)
+    local c = { pieces = {} }
+    local cuts = { { 0, .25 }, { .25, .75 }, { .75, 1 } }
+    for i = 1, 3 do
+        local tex = parent:CreateTexture(nil, layer, nil, sublevel)
+        tex:SetTexture(MEDIA .. "switch-track")
+        tex:SetTexCoord(cuts[i][1], cuts[i][2], 0, 1)
+        c.pieces[i] = tex
+    end
+    local left, mid, right = c.pieces[1], c.pieces[2], c.pieces[3]
+    local function fit()
+        local h = parent:GetHeight() or 0
+        local cap = math.min(h / 2, (parent:GetWidth() or 0) / 2)
+        left:SetSize(cap, h); right:SetSize(cap, h)
+    end
+    left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT")
+    right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT")
+    mid:SetPoint("TOPLEFT", left, "TOPRIGHT"); mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    fit()
+    if parent.HookScript then parent:HookScript("OnSizeChanged", fit) end
+    c.Fit = fit
+    function c:SetColor(...) for _, p in ipairs(self.pieces) do p:SetVertexColor(...) end end
+    function c:SetShown(on) for _, p in ipairs(self.pieces) do p:SetShown(on) end end
+    return c
+end
+
+-- A window in Apple's manner: rounded corners, a dark panel, a soft shadow and a fine light edge.
+local RADIUS = 10
+function Theme.Window(frame)
+    if frame.SetBackdrop then frame:SetBackdrop(nil) end
+    local shadow = Theme.Rounded(frame, "BACKGROUND", -8, "round-fill", RADIUS + 3, -3)
+    shadow:SetColor(0, 0, 0, .45)
+    local panel = Theme.Rounded(frame, "BACKGROUND", -7, "round-fill", RADIUS, 0)
+    panel:SetColor(unpack(C.frame))
+    frame.panel = panel
+    local edgeHolder = CreateFrame("Frame", nil, frame)
+    edgeHolder:SetAllPoints()
+    edgeHolder:SetFrameLevel(frame:GetFrameLevel() + 10)
+    edgeHolder:EnableMouse(false)
+    local edge = Theme.Rounded(edgeHolder, "OVERLAY", 7, "round-ring", RADIUS, 0)
+    edge:SetColor(C.border[1], C.border[2], C.border[3], .55)
+    -- callers that colour the window's backdrop colour the panel instead
+    frame.SetBackdropColor = function(self, ...) self.backdropColor = { ... }; panel:SetColor(...) end
+end
+
+-- Buttons as Apple draws them: a capsule. The main action is filled gold with dark text; others are a
+-- quiet light tint with light text. { fill colour, icon and text colour } per state.
+local INK = { .10, .075, .03, 1 }
 local primary = {
-    normal = { { .651, .522, .286, 1 }, { .169, .125, .071, 1 }, { .278, .212, .118, 1 },
-        { 1, .847, .420, 1 }, C.pillText },
-    hover = { { .878, .729, .388, 1 }, { .220, .165, .086, 1 }, { .361, .275, .149, 1 }, C.white },
-    down = { C.goldRule, { .200, .149, .082, 1 }, { .141, .102, .055, 1 }, C.pillText },
-    disabled = { { .220, .196, .161, .85 }, { .090, .082, .071, .85 }, nil, { .420, .396, .357, 1 } },
+    normal = { { 1, .82, .25, 1 }, INK },
+    hover = { { 1, .88, .45, 1 }, INK },
+    down = { { .85, .68, .18, 1 }, INK },
+    disabled = { { 1, 1, 1, .08 }, { .50, .47, .42, 1 } },
 }
 local secondary = {
-    normal = { { .302, .251, .176, .90 }, { .078, .067, .055, .75 }, nil, { .788, .722, .588, 1 } },
-    hover = { primary.normal[1], { .180, .149, .106, .95 }, nil, { 1, .949, .800, 1 } },
-    down = { primary.normal[1], { .059, .051, .043, .95 }, nil, { 1, .949, .800, 1 } },
-    disabled = primary.disabled,
+    normal = { { 1, 1, 1, .09 }, { .941, .902, .824, 1 } },
+    hover = { { 1, 1, 1, .16 }, C.white },
+    down = { { 1, 1, 1, .05 }, { .85, .80, .72, 1 } },
+    disabled = { { 1, 1, 1, .04 }, { .45, .42, .38, 1 } },
 }
 
 function Theme.HitStates(button, update)
@@ -314,24 +376,17 @@ end
 function Theme.Chrome(parent, width, height, isPrimary)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
-    button.edge = Theme.Fill(button, "BACKGROUND")
-    button.plate = Theme.Texture(button, "BORDER")
-    Theme.Inset(button.plate, button, 1)
+    button.shape = Theme.Capsule(button, "BACKGROUND")
     button.content = CreateFrame("Frame", nil, button)
     local styles = isPrimary and primary or secondary
     button.Paint = function(self)
         local down = self.pressed and not self.inactive
         local style = styles[self.inactive and "disabled" or down and "down" or self.hovered and "hover" or "normal"]
-        self.edge:SetColorTexture(unpack(style[1]))
-        if style[3] then
-            Theme.Gradient(self.plate, "VERTICAL", style[2], style[3])
-        else
-            Theme.Solid(self.plate, unpack(style[2]))
-        end
+        self.shape:Fit(); self.shape:SetColor(unpack(style[1]))
         Theme.PlaceContent(self.content, self, down and 1 or 0, down and -1 or 0)
-        if self.icon then self.icon:SetVertexColor(unpack(self.iconTint or style[4])) end
-        if self.label then self.label:SetTextColor(unpack(style[5] or style[4])) end
-        for _, piece in ipairs(self.glyph or {}) do piece:SetColorTexture(unpack(style[4])) end
+        if self.icon then self.icon:SetVertexColor(unpack(self.iconTint or style[2])) end
+        if self.label then self.label:SetTextColor(unpack(style[2])) end
+        for _, piece in ipairs(self.glyph or {}) do piece:SetColorTexture(unpack(style[2])) end
     end
     Theme.HitStates(button, button.Paint)
     button:Paint()

@@ -1,5 +1,13 @@
 # LFG Radar — Monitor Window UI Style Specification
 
+> **Design reference, from 0.2.62 on (Adrian's choice):** Apple's Human Interface Guidelines come first
+> (https://developer.apple.com/design/human-interface-guidelines/, add `.md` to a page address for text).
+> In LFG Radar's own colours: rounded windows with a soft shadow and a fine edge; capsule buttons, one gold
+> main action per view and quiet tinted others; rounded tick boxes (outline off, gold fill with a dark tick
+> on, a dash for some); on/off switches for settings that change what you see; a tick before the picked
+> item of a list; rounded text fields; capsule count badges. Shapes come from the white textures in
+> `media/` (made by `art/src/make_controls.py`) tinted in game. The rest of this file predates that.
+
 Target: World of Warcraft Forever (Interface `16001`, modern FrameXML API, vanilla-style client).
 Implementation constraints: plain Lua, no external libraries, no custom image files. Built exclusively with solid colour textures (`WHITE8X8`), `SetGradient` (using `CreateColor`), `SetVertexColor`, stock Blizzard textures and atlases, and stock `FontObject`s.
 
@@ -349,15 +357,3 @@ When `core.db.minimized == true`:
 - Header row like a role section, neutral text colour, `Interface\GroupFrame\UI-Group-LeaderIcon`, shown only when there are groups.
 - Group row: 13×13 icons every 17px from x = 7, filled roles first, then `ReadyCheck-Waiting` for members without a role, then `groupfinder-icon-emptyslot`. Size as `3/5` on the right. No names; the leader is in the tooltip.
 - Groups larger than a party: one icon and a count per role, every 34px.
-
-## Chat posts
-
-- Header row like Groups, `Interface\GossipFrame\GossipGossipIcon`, shown only when there are posts.
-- Post row: class pip and name, `LFG` in searching blue or `LFM` in gold, up to three 12×12 role icons against the age on the right (`45s`, `4m 05s`, counting every second). The text is in the tooltip.
-- Guild members with LFG Radar use normal player and group rows, and stay bright while LFG results are old.
-
-### 0.2.0 rows
-
-- The class column shows the player's zone when known, in `check` green when it is the user's zone, otherwise in `textClass`. It falls back to the class, which the name colour already tells. Its width is 30% of the window, from `48px` to `110px`.
-- Guild members and friends: 9×9 star, `Interface\TargetingFrame\UI-RaidTargetingIcon_1`, before the name (name starts at x = 25 instead of 14) or left of a group's size.
-- Filter row: first row while a filter is on, `stale` amber text on the `filled` background, "Filters on: 3 hidden".

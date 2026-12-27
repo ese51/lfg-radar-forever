@@ -44,3 +44,8 @@ tga("check-dash", S, S, render(S, S, lambda x, y: segdist(x, y, 9, 16, 23, 16) <
 tga("switch-track", 64, 32, render(64, 32, lambda x, y: rrect(x, y, 1, 1, 63, 31, 15)))
 tga("switch-knob", S, S, render(S, S, lambda x, y: (x - 16) ** 2 + (y - 16) ** 2 <= 13 ** 2))
 print("ok")
+
+# Rounded panels and capsule buttons, cut into nine (or three) pieces in game so they stretch to any size.
+tga("round-fill", 64, 64, render(64, 64, lambda x, y: rrect(x, y, 0, 0, 64, 64, 16)))
+tga("round-ring", 64, 64, render(64, 64, lambda x, y: rrect(x, y, 0, 0, 64, 64, 16) and not rrect(x, y, 2, 2, 62, 62, 14)))
+print("ok2")
