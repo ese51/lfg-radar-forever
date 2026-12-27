@@ -10,6 +10,7 @@ local function menu()
     return {
         CreateTitle = function() end,
         CreateCheckbox = function(self, label, selected, select)
+            rawset(self, "order", rawget(self, "order") or {}); table.insert(self.order, label)
             self[label] = { selected = selected, select = select, SetEnabled = function(s, on) s.enabled = on end }; return self[label]
         end,
         CreateButton = function(self, label, click)
@@ -17,7 +18,16 @@ local function menu()
             return self[label]
         end,
         CreateDivider = function() end,
+        CreateSwitch = function(self, label, isOn, setOn)
+            rawset(self, "order", rawget(self, "order") or {}); table.insert(self.order, label)
+            self[label] = { selected = isOn, select = setOn, switch = true }
+        end,
+        CreateAllCheckbox = function(self, label, selected, select)
+            rawset(self, "order", rawget(self, "order") or {}); table.insert(self.order, label)
+            self[label] = { selected = selected, select = select }; return self -- its items land beside it
+        end,
         CreateRadio = function(self, label, selected, select, value)
+            rawset(self, "order", rawget(self, "order") or {}); table.insert(self.order, label)
             self[label] = { selected = selected, select = select, value = value }
         end,
         SetScrollMode = function() end,
@@ -180,7 +190,7 @@ local function boot(saved, options)
     G.LeaveChannelByName = function(name) for i, n in ipairs(W.channels) do if n == name then table.remove(W.channels, i) end end end
     W.filters = {}; G.ChatFrameUtil.AddMessageEventFilter = function(event, fn) W.filters[event] = fn end
     G.Enum = { SendAddonMessageResult = { Success = 0, InvalidChannel = 7 } }
-    for _, file in ipairs({ "Logic", "Chat", "Adapter", "Peers", "Link", "Theme", "UI", "Listing", "Core" }) do assert(loadfile(DIR .. file .. ".lua"))("LFGRadar", ns) end
+    for _, file in ipairs({ "Logic", "Chat", "Adapter", "Peers", "Link", "LayerCake", "Theme", "UI", "Listing", "Core" }) do assert(loadfile(DIR .. file .. ".lua"))("LFGRadar", ns) end
     fire("ADDON_LOADED", "LFGRadar"); fire("PLAYER_ENTERING_WORLD")
     if not options.beforeRedraw then flush() end
     return ns.Core, ns.UI, W, ns

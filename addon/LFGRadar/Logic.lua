@@ -212,18 +212,35 @@ local NEED_WORD = { TANK = "tank", HEALER = "healer", DAMAGER = "dps" }
 -- counts: members per role; size: party members.
 -- Members without a known role may fill any of them: then it says how many are missing and which roles could be.
 -- slots: how many the activity takes; a raid only says how full it is.
-function Logic.LFMText(activity, counts, size, slots)
+-- The one rule for which roles a group still needs. counts: members per role; size: members; slots: the
+-- group's capacity (5 when not known). Returns how many places are open, and per role how many it lacks.
+-- A five-player group lacks what 1 tank, 1 healer and 3 damage dealers would fill. A raid has no set
+-- split, so while it has room every role counts as open, with all of its free places.
+function Logic.OpenRoles(counts, size, slots)
     slots = slots and slots > 0 and slots or Logic.PARTY_SIZE
+    size = size or 0
+    local free, open = math.max(0, slots - size), {}
+    if free == 0 then return 0, open, slots end
+    for _, role in ipairs(Logic.ROLES) do
+        local missing = slots > Logic.PARTY_SIZE and free or Logic.SLOTS[role] - (counts and counts[role] or 0)
+        if missing > 0 then open[role] = missing end
+    end
+    return free, open, slots
+end
+
+function Logic.LFMText(activity, counts, size, slots)
     local name = activity and " " .. activity or ""
-    if size >= slots then return nil end
+    local free, missing
+    free, missing, slots = Logic.OpenRoles(counts, size, slots)
+    if free == 0 then return nil end
     if slots > Logic.PARTY_SIZE then return string.format("LFM%s, %d/%d", name, size, slots) end
-    local open = slots - size
+    local open = free
     local needs, roles, total = {}, {}, 0
     for _, role in ipairs(Logic.ROLES) do
-        local missing = Logic.SLOTS[role] - (counts[role] or 0)
-        if missing > 0 then
-            total = total + missing
-            needs[#needs + 1] = (missing > 1 and missing .. " " or "") .. NEED_WORD[role]
+        local miss = missing[role]
+        if miss then
+            total = total + miss
+            needs[#needs + 1] = (miss > 1 and miss .. " " or "") .. NEED_WORD[role]
             roles[#roles + 1] = NEED_WORD[role]
         end
     end

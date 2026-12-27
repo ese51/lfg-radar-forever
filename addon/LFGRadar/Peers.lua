@@ -80,6 +80,7 @@ function Peers:SetOn(on)
         if self.lastText and Adapter.CanSend(self.core.db.shareRealm) then Adapter.Send("1X", self.core.db.shareRealm) end
         self.lastText, self.heard = nil, {}
         Adapter.LeaveNet()
+        ns.LayerCake.listings = {}; ns.LayerCake:Leave()
         ns.Link:Off()
     end
     self.core:QueueRedraw()
@@ -101,6 +102,7 @@ function Peers:SetRealm(on)
         self:Update()
     else
         Adapter.LeaveNet()
+        ns.LayerCake.listings = {}; ns.LayerCake:Leave()
         ns.Link:Off()
         local now = GetTime()
         for name, entry in pairs(self.heard) do

@@ -125,6 +125,61 @@ function Theme.Texture(parent, layer, paint, sublevel)
     return tex
 end
 
+-- A tick box in the style of Apple's: a small rounded square, outlined when off; filled gold with a dark
+-- tick when on, or a dark dash when only some of what it covers is on. Not colour alone: the mark says it.
+function Theme.CheckBox(parent, size)
+    size = size or 12
+    local box = { kind = "check" }
+    local function layer(name, sub, layerName)
+        local tex = parent:CreateTexture(nil, layerName or "ARTWORK", nil, sub)
+        tex:SetTexture(MEDIA .. name)
+        tex:SetSize(size, size)
+        return tex
+    end
+    box.ring = layer("check-ring", 0); box.ring:SetVertexColor(unpack(C.border))
+    box.fill = layer("check-fill", 1); box.fill:SetVertexColor(unpack(C.gold))
+    box.mark = layer("check-mark", 2, "OVERLAY"); box.mark:SetVertexColor(.08, .06, .03, 1)
+    box.dash = layer("check-dash", 2, "OVERLAY"); box.dash:SetVertexColor(.08, .06, .03, 1)
+    for _, key in ipairs({ "fill", "mark", "dash" }) do box[key]:SetPoint("CENTER", box.ring, "CENTER") end
+    function box:SetPoint(...) self.ring:ClearAllPoints(); self.ring:SetPoint(...) end
+    function box:SetShown(on)
+        self.shown = on
+        self.ring:SetShown(on); if not on then self.fill:Hide(); self.mark:Hide(); self.dash:Hide() end
+    end
+    -- state: true, false or "some"
+    function box:SetState(state)
+        local on, some = state == true, state == "some"
+        self.ring:SetShown(not (on or some))
+        self.fill:SetShown(on or some)
+        self.mark:SetShown(on)
+        self.dash:SetShown(some)
+    end
+    box:SetState(false)
+    return box
+end
+
+-- An on/off switch, as Apple uses for a setting that changes what you see rather than what you pick:
+-- a gold track with the knob right when on, a dark track with the knob left when off.
+function Theme.Switch(parent, width, height)
+    width, height = width or 22, height or 12
+    local sw = { kind = "switch" }
+    sw.track = parent:CreateTexture(nil, "ARTWORK", nil, 0)
+    sw.track:SetTexture(MEDIA .. "switch-track"); sw.track:SetSize(width, height)
+    sw.knob = parent:CreateTexture(nil, "OVERLAY", nil, 1)
+    sw.knob:SetTexture(MEDIA .. "switch-knob"); sw.knob:SetSize(height - 2, height - 2)
+    function sw:SetPoint(...) self.track:ClearAllPoints(); self.track:SetPoint(...) end
+    function sw:SetShown(on) self.track:SetShown(on); self.knob:SetShown(on) end
+    function sw:SetState(on)
+        self.on = on and true or false
+        self.track:SetVertexColor(unpack(on and C.gold or { .33, .29, .24, 1 }))
+        self.knob:SetVertexColor(unpack(on and { 1, .98, .92, 1 } or C.primary))
+        self.knob:ClearAllPoints()
+        self.knob:SetPoint(on and "RIGHT" or "LEFT", self.track, on and "RIGHT" or "LEFT", on and -1 or 1, 0)
+    end
+    sw:SetState(false)
+    return sw
+end
+
 function Theme.Gradient(tex, direction, first, last)
     tex:SetTexture(WHITE)
     tex:SetGradient(direction, CreateColor(unpack(first)), CreateColor(unpack(last)))

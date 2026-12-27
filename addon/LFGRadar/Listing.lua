@@ -49,7 +49,7 @@ local function choice(drawer, y, label, tip, open)
     return button
 end
 
-local function refreshMenu() return MenuResponse and MenuResponse.Refresh end
+local function refreshMenu() return MenuResponse and MenuResponse.Refresh or "refresh" end -- keeps the list open
 
 function UI:CreateDrawer()
     local drawer = CreateFrame("Frame", nil, self.body)
@@ -90,9 +90,33 @@ function UI:CreateDrawer()
         UI.CheckList(owner, function(_, root)
             root:CreateTitle("Tick one or more")
             if root.SetScrollMode then root:SetScrollMode(400) end
-            for _, activity in ipairs(Adapter.Activities(d.categoryID, core().db.everyLevel)) do
+            local db = core().db
+            local shown = Adapter.Activities(d.categoryID, db.everyLevel)
+            -- What is listed: kept apart from the ticks below it.
+            root:CreateSwitch("Show activities for every level", function() return db.everyLevel end, function()
+                db.everyLevel = not db.everyLevel
+            end)
+            root:CreateDivider()
+            -- "All": ticks every activity shown, or clears them all; a dash when only some are ticked.
+            local function state()
+                local have, count = {}, 0
+                for _, id in ipairs(d.ids) do have[id] = true end
+                for _, activity in ipairs(shown) do if have[activity.id] then count = count + 1 end end
+                return #shown > 0 and count == #shown or count > 0 and "some"
+            end
+            local items = root:CreateAllCheckbox("All", state, function()
+                if state() == true then
+                    for i = #d.ids, 1, -1 do d.ids[i] = nil end
+                else
+                    local have = {}
+                    for _, id in ipairs(d.ids) do have[id] = true end
+                    for _, activity in ipairs(shown) do if not have[activity.id] then d.ids[#d.ids + 1] = activity.id end end
+                end
+                self:RenderDrawer()
+            end)
+            for _, activity in ipairs(shown) do
                 local id = activity.id
-                root:CreateCheckbox(UI.Fitted(id, activity.name), function()
+                items:CreateCheckbox(UI.Fitted(id, activity.name), function()
                     for _, picked in ipairs(d.ids) do if picked == id then return true end end
                     return false
                 end, function()
@@ -331,7 +355,6 @@ function UI:ToggleDrawer(shown)
         self.drawer:Hide()
         self:FitStrip(false)
     end
-    self.listingButton.pressedLook = shown
     self:RenderDrawer()
     self:Layout()
 end
@@ -373,15 +396,16 @@ function UI:CreateBrowse()
             if root.SetScrollMode then root:SetScrollMode(400) end
             local function isSelected(id) return c.browse ~= nil and (c.browse.activityID or 0) == id end
             local function select(id) c:Browse(categoryID, id ~= 0 and id or nil) end
+            -- At the top, so it is quick to switch on and off however long the list is.
+            root:CreateSwitch("Show activities for every level", function() return c.db.everyLevel end, function()
+                c.db.everyLevel = not c.db.everyLevel
+                if c.browse then c:Browse(c.browse.categoryID, c.browse.activityID) else c:ChangeActivity(c.char.pickedFor) end
+            end)
+            root:CreateDivider()
             root:CreateRadio(c.db.everyLevel and "Any" or "Any for my level", isSelected, select, 0)
             for _, activity in ipairs(Adapter.Activities(categoryID, c.db.everyLevel)) do
                 root:CreateRadio(UI.Fitted(activity.id, activity.name), isSelected, select, activity.id)
             end
-            root:CreateDivider()
-            root:CreateCheckbox("Show activities for every level", function() return c.db.everyLevel end, function()
-                c.db.everyLevel = not c.db.everyLevel
-                if c.browse then c:Browse(c.browse.categoryID, c.browse.activityID) else c:ChangeActivity(c.char.pickedFor) end
-            end)
         end)
     end)
     y = y - LINE
@@ -402,7 +426,6 @@ function UI:RenderBrowse()
     button.back = c.browse ~= nil or self.browseShown or false
     button.label:SetText(button.back and "Back" or "Browse")
     button.label:SetTextColor(unpack(button.back and C.gold or C.pillText))
-    button.pressedLook = self.browseShown
     local strip = self.browseStrip
     if not strip or not strip:IsShown() then return end
     strip.kind.label:SetText(Adapter.CategoryName(c:Category()) or "Choose")

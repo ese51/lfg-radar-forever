@@ -7,6 +7,7 @@ local W
 local function iconKey(t) return t.atlas or (t.texture and t.texture:match("([^\\]+)%.tga$")) or t.texture end
 local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x(.-)|r", "%1")) end
 local function Peers_heard() return W.ns.Peers.heard end
+local function ns_LayerCake() return W.ns.LayerCake end
 local function boot(saved, options)
     local core, ui, world, ns = client.boot(saved, options)
     W = world
@@ -51,7 +52,7 @@ end },
     W.ownRoles = { tank = false, healer = true, dps = false }; fire("LFG_LIST_ROLE_UPDATE"); eq(core.needed.HEALER, false)
 end },
 { "own listing, delisted and other dungeons are left out; groups are listed apart", function()
-    local core, ui = boot(); core:SelectActivity(2, 1)
+    local core, ui = boot(); core:Browse(2, 1)
     post{ name = "Group", t = true, n = 3 }; post{ name = "Me", t = true, me = true }
     post{ name = "Gone", t = true, gone = true }; post{ name = "Strat", t = true, acts = { 2 } }; post{ name = "Ok", t = true, acts = { 2, 1 } }
     fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
@@ -93,7 +94,7 @@ end },
     party(ME, D2); advance(5000); fire("LFG_LIST_AVAILABILITY_UPDATE"); fire("PLAYER_ENTERING_WORLD"); advance(5000); eq(#W.searches, n)
 end },
 { "native search that covers us is used; an unrelated one only marks data old", function()
-    local core = boot(); core:SelectActivity(2, 1); post{ name = "T", t = true }; fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    local core = boot(); core:Browse(2, 1); post{ name = "T", t = true }; fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
     C_LFGList.Search(2, 0, 0, nil, false, nil, { 2 }); W.results = {}; fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); flush()
     eq(#core.groups.TANK, 1); eq(core.stale, true)
     post{ name = "N", t = true }; C_LFGList.Search(2, 0, 0, nil, false, nil, { 1, 2 }); fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
@@ -111,7 +112,7 @@ end },
     W.locked = false; fire("ADDON_RESTRICTION_STATE_CHANGED"); flush(); row.scripts.OnClick(row); eq(W.tells[1], "T")
 end },
 { "window, activity and alert choices survive a reload", function()
-    local core, ui = boot(); core:SelectActivity(2, 2); core.db.sound = false
+    local core, ui = boot(); core:Browse(2, 2); core:StopBrowsing(); core.db.sound = false
     ui.frame.left, ui.frame.top, ui.frame.w, ui.frame.h = 42, 420, 300, 333; ui:StopAndSave()
     local core2, ui2 = boot({ db = LFGRadarDB, char = LFGRadarCharDB })
     eq(core2.char.activityID, 2); eq(core2.db.sound, false); eq(ui2.frame.h, 333); eq(ui2.frame.point[4], 42)
@@ -439,14 +440,11 @@ end },
     fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
     enlist(2, 1); eq(core.status, "never"); eq(plain(ui.activityText.text_), "Listed: Blackrock Depths +1") -- not covered by the last search
 end },
-{ "a dungeon picked by hand wins until the listing changes; ending the listing restores the saved choice", function()
+{ "browsing while listed looks elsewhere until Back, which searches the listing again; the listing is kept", function()
     local core = boot(); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
-    core:SelectActivity(2, 2); eq(W.searches[#W.searches].ids[1], 2)
-    fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core:FollowsListing(), false)
-    core:FollowListing(); eq(W.searches[#W.searches].ids[1], 1)
-    core:SelectActivity(2, 2); W.entry = { 1, 2 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core:FollowsListing(), true)
-    W.locked = true; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core:FollowsListing(), true); W.locked = false
-    W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core:FollowsListing(), false); eq(core.char.activityID, 2)
+    core:Browse(2, 2); eq(W.searches[#W.searches].ids[1], 2)
+    fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core.browse.activityID, 2); eq(core.listing.ids[1], 1)
+    core:StopBrowsing(); eq(core.browse, nil); eq(W.searches[#W.searches].ids[1], 1); eq(core:FollowsListing(), true)
 end },
 { "delisting does not alert for players who were already filtered out", function()
     local core = boot(); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
@@ -473,10 +471,10 @@ end },
     core:Refresh(); eq(core.status, "searching"); eq(W.searches[#W.searches].ids[1], 1)
 end },
 { "an unreadable listing changes nothing, and is read again on refresh and after a dungeon", function()
-    local core = boot(); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); core:SelectActivity(2, 2)
+    local core = boot(); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
     fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
-    W.entry = nil; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core.listing.ids[1], 1); eq(core:FollowsListing(), false)
-    W.entry = { 1, 2 }; core:Refresh(); eq(core:FollowsListing(), true); eq(#W.searches[#W.searches].ids, 2)
+    W.entry = nil; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core.listing.ids[1], 1)
+    W.entry = { 1, 2 }; core:Refresh(); eq(#W.searches[#W.searches].ids, 2)
     fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
     W.locked = true; W.entry = { 2 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(#core.listing.ids, 2)
     W.locked = false; fire("ADDON_RESTRICTION_STATE_CHANGED"); eq(#core.listing.ids, 1)
@@ -487,11 +485,6 @@ end },
     fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); eq(W.sounds, 0)
     W.results[id].t = true; fire("LFG_LIST_SEARCH_RESULT_UPDATED", id); W.entry = { 2 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); flush()
     eq(W.sounds, 1); W.results[id].acts = { 1, 2, 3 }; W.entry = { 3 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); search(core); eq(W.sounds, 1)
-end },
-{ "a dungeon picked by hand survives a reload, but not a new listing", function()
-    local core = boot(); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); core:SelectActivity(2, 2)
-    core = boot({ db = LFGRadarDB, char = LFGRadarCharDB }); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
-    eq(core:FollowsListing(), false); W.entry = { 3 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(core:FollowsListing(), true)
 end },
 { "the count is right again as soon as the whole interface is shown", function()
     local core, ui = boot(); search(core); UIParent:Hide(); advance(1); advance(30); UIParent:Show()
@@ -573,24 +566,24 @@ end },
     check("LF boost sm", "-"); check("", "-"); check("|||h|H lfm", "LFM  ")
 end },
 { "chat posts show for the wanted dungeon only, newest first, one per player", function()
-    local core, ui = boot(); core:SelectActivity(2, 1); search(core); core.activityNames = nil
+    local core, ui = boot(); core:Browse(2, 1); search(core); core.activityNames = nil
     say("Ann-Home", "LFG Blackrock Depths healer"); advance(1); say("Bob", "LFM Stratholme need tank"); say("Cat", "LFG any")
     say("Dan", "LFM Blackrock Depths need dps"); say("Me", "LFM Blackrock Depths")
     eq(text(ui), "- TANK (0)|- HEALER (0)|- DPS (0)|- CHAT (2)|  LFM Dan|  LFG Ann")
     say("Ann-Home", "LFM Stratholme"); eq(text(ui), "- TANK (0)|- HEALER (0)|- DPS (0)|- CHAT (1)|  LFM Dan")
-    core:SelectActivity(2, nil); flush(); eq(#core.posts, 4)
+    core:Browse(2, nil); flush(); eq(#core.posts, 4)
     eq(ui.lines[5].dungeon, true) -- posts for several dungeons are split, each under its dungeon's name
     local row = ui.rows[6]; row:Trigger("OnEnter"); row.scripts.OnClick(row); eq(W.tells[1], ui.lines[6].post.name)
     local label = ui.rows[5]; label.scripts.OnClick(label); eq(#W.tells, 1)
 end },
 { "a chat post alerts for a needed role, once, and only while it is new and we are looking", function()
-    local core = boot(); core:SelectActivity(2, 1); say("A", "LFG Blackrock Depths healer"); eq(W.sounds, 1)
+    local core = boot(); core:Browse(2, 1); say("A", "LFG Blackrock Depths healer"); eq(W.sounds, 1)
     say("A", "LFG Blackrock Depths healer"); eq(W.sounds, 1); say("B", "LFM Blackrock Depths need healer"); eq(W.sounds, 1)
-    say("C", "LFG Blackrock Depths"); eq(W.sounds, 1); say("D", "tank LFG Stratholme"); advance(100); core:SelectActivity(2, 2); flush(); eq(W.sounds, 1)
+    say("C", "LFG Blackrock Depths"); eq(W.sounds, 1); say("D", "tank LFG Stratholme"); advance(100); core:Browse(2, 2); flush(); eq(W.sounds, 1)
     core:SetVisible(false); say("E", "tank LFG Stratholme"); eq(W.sounds, 1); core:SetVisible(true); core:Redraw(); eq(W.sounds, 1)
 end },
 { "chat posts age, go away, and can be turned off; someone listed already is not repeated", function()
-    local core, ui = boot(); core:SelectActivity(2, 1); say("A", "LFM Blackrock Depths"); advance(200)
+    local core, ui = boot(); core:Browse(2, 1); say("A", "LFM Blackrock Depths"); advance(200)
     local shown = false; for _, row in ipairs(ui.rows) do if row.shown and row.line.post then eq(row.post.age.text_, "3m 20s"); shown = true end end; eq(shown, true)
     for _ = 1, 20 do advance(30) end; eq(#core.posts, 0); eq(next(core.heardPosts), nil)
     say("T", "tank LFG Blackrock Depths"); eq(#core.posts, 1); post{ name = "T", t = true }; search(core); eq(#core.posts, 0)
@@ -640,15 +633,15 @@ end },
     local n = #W.sent; assert(n < 14); eq(#W.timers, 0)
 end },
 { "a listing the game says is gone takes the guild message with it; a later update wins", function()
-    local core = boot(); core:SelectActivity(2, 1); local id = post{ name = "P", h = true }; search(core); advance(1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); advance(1)
+    local core = boot(); core:Browse(2, 1); local id = post{ name = "P", h = true }; search(core); advance(1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); advance(1)
     W.results[id].h, W.results[id].t = false, true; fire("LFG_LIST_SEARCH_RESULT_UPDATED", id); flush(); eq(#core.groups.HEALER, 0); eq(#core.groups.TANK, 1)
     advance(1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); eq(#core.groups.HEALER, 1); W.results[id].gone = true; fire("LFG_LIST_SEARCH_RESULT_UPDATED", id); flush(); eq(#core.groups.HEALER, 0)
 end },
 { "an outdated guild message does not come back, also after a dungeon", function()
-    local core = boot(); core:SelectActivity(2, 1); local id = post{ name = "P", t = true }; search(core); advance(1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0")
+    local core = boot(); core:Browse(2, 1); local id = post{ name = "P", t = true }; search(core); advance(1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0")
     W.locked = true; fire("ADDON_RESTRICTION_STATE_CHANGED"); W.results[id].t, W.results[id].d = false, true; W.locked = false; fire("ADDON_RESTRICTION_STATE_CHANGED"); flush()
     eq(#core.groups.HEALER, 0); eq(#core.groups.DAMAGER, 1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); W.results[id].acts = { 2 }; fire("LFG_LIST_SEARCH_RESULT_UPDATED", id); flush()
-    eq(#core.groups.HEALER, 0); core:SelectActivity(2, 1); flush(); eq(#core.groups.HEALER, 0)
+    eq(#core.groups.HEALER, 0); core:Browse(2, 1); flush(); eq(#core.groups.HEALER, 0)
 end },
 { "joining a guild while listed shares the listing", function()
     boot(); W.guild = false; W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(#W.sent, 0); W.guild = true; fire("PLAYER_GUILD_UPDATE", "player"); eq(#W.sent, 1)
@@ -663,14 +656,14 @@ end },
     radio("R", "1L;2;60;PRIEST;H;1;0;0;0"); eq(W.sounds, 1)
 end },
 { "other users appear, change and leave without a refresh, and alert once", function()
-    local core, ui = boot(); core:SelectActivity(2, 1); radio("Pia-Home", "1L;1;60;PRIEST;H;1;0;0;0"); eq(W.sounds, 1)
+    local core, ui = boot(); core:Browse(2, 1); radio("Pia-Home", "1L;1;60;PRIEST;H;1;0;0;0"); eq(W.sounds, 1)
     eq(text(ui), "- TANK (?)|- HEALER (1)|  Pia|- DPS (?)"); radio("Pia-Home", "1L;1;60;PRIEST;H;1;0;0;0"); eq(W.sounds, 1)
     radio("Else", "1L;2;60;PRIEST;H;1;0;0;0"); eq(#core.groups.HEALER, 1)
     radio("Pia-Home", "1L;1;60;PRIEST;H;3;1;1;1"); eq(text(ui), "- TANK (?)|- HEALER (?)|- DPS (?)|- GROUPS (1)|  <3/5>")
     radio("Pia-Home", "1X"); eq(#core.others, 0); radio("Q", "1L;1;60;PRIEST;H;1;0;0;0"); for _ = 1, 9 do advance(30) end; eq(#core.groups.HEALER, 0)
 end },
 { "the newer of an LFG result and a message counts, and our own party is left out", function()
-    local core = boot(); core:SelectActivity(2, 1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); advance(5); post{ name = "P", t = true }; search(core)
+    local core = boot(); core:Browse(2, 1); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); advance(5); post{ name = "P", t = true }; search(core)
     eq(#core.groups.HEALER, 0); eq(#core.groups.TANK, 1); advance(5); radio("P", "1L;1;60;PRIEST;H;1;0;0;0"); eq(#core.groups.HEALER, 1); eq(#core.groups.TANK, 0)
     party(ME, { "P", "HEALER" }); eq(#core.groups.HEALER, 0)
 end },
@@ -703,7 +696,7 @@ end },
     local group = tip(#ui.lines); assert(group:find("Durotar", 1, true) and group:find("need tank", 1, true), group)
 end },
 { "level and class filters leave out players and LFG posts, never groups, recruiters or unknowns", function()
-    local core, ui = boot(); core:SelectActivity(2, 1); post{ name = "Low", t = true, level = 50 }; post{ name = "Mage", t = true, level = 60, classFile = "MAGE" }
+    local core, ui = boot(); core:Browse(2, 1); post{ name = "Low", t = true, level = 50 }; post{ name = "Mage", t = true, level = 60, classFile = "MAGE" }
     post{ name = "Ok", t = true, level = 60 }; post{ name = "Odd", t = true, level = 0, classFile = "NEW" }; post{ name = "G", n = 2, dps = 2, level = 10, classFile = "MAGE" }
     fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); say("Poster", "LFG Blackrock Depths dps"); say("Boss", "LFM Blackrock Depths need tank")
     core:SetLevels(55, nil); core:ToggleClass("MAGE")
@@ -722,7 +715,7 @@ end },
     core2:ToggleClass("MAGE"); eq(next(core2.char.hiddenClasses), nil)
 end },
 { "a click fills in an offer for a player and a request for a group, and sends nothing", function()
-    local core, ui = boot(); W.ownRoles = { tank = false, healer = true, dps = true }; W.party = { { "Me", "NONE" } }; fire("GROUP_ROSTER_UPDATE"); core:SelectActivity(2, 1)
+    local core, ui = boot(); W.ownRoles = { tank = false, healer = true, dps = true }; W.party = { { "Me", "NONE" } }; fire("GROUP_ROSTER_UPDATE"); core:Browse(2, 1)
     post{ name = "T", t = true, h = true, acts = { 1, 2 } }; post{ name = "G", n = 2, dps = 2 }; fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); flush()
     local function click(i) ui.rows[i].scripts.OnClick(ui.rows[i], "LeftButton"); return W.typed[#W.typed] end
     eq(click(2), "Hi! Want to tank for Blackrock Depths? We have 1/5."); eq(click(4), "Hi! Want to heal for Blackrock Depths? We have 1/5.")
@@ -785,7 +778,7 @@ end },
     fire("CHAT_MSG_CHANNEL", "LFG Blackrock Depths tank", "Fresh", "", "1. General", "", "", 1, 1, "General", 0, 0, "MAGE"); core:SetLevels(1, nil); flush(); eq(W.sounds, 1)
 end },
 { "a level in a post counts for the filter, and a filtered player's post does not bring them back", function()
-    local core = boot(); core:SelectActivity(2, 1); core:SetLevels(55, nil); post{ name = "Low", t = true, level = 20 }; fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    local core = boot(); core:Browse(2, 1); core:SetLevels(55, nil); post{ name = "Low", t = true, level = 20 }; fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
     say("Kid", "LFG Blackrock Depths level 20 tank"); say("Low", "LFG Blackrock Depths tank"); say("Old", "58 tank LFG Blackrock Depths"); eq(#core.posts, 1); eq(core.posts[1].name, "Old"); eq(core.filteredOut, 2)
 end },
 { "a note is not carried over to a different listing, and a language change during a search asks for another", function()
@@ -797,9 +790,31 @@ end },
     local core = boot(); W.roster = { { "Gil-Home", 58 } }; post{ name = "Gil", d = true, level = 0 }; search(core); say("Gil", "LFG DM dps"); eq(#core.heardPosts.Gil.activityIDs, 3)
     say("Gil", "LFG DM dps lvl 35"); eq(#core.heardPosts.Gil.activityIDs, 4); say("Gil", "LFG DM lvl 18 alt"); eq(core.heardPosts.Gil.activityIDs[1], 799)
 end },
+{ "LayerCake: listens on its channel, after a check-in on our realm rules; shows them without a shard; never sends", function()
+    local core, ui = boot(); W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); core.char.activityID = nil; core.wanted = nil
+    _G.C_GameRules = { GetCurrentGameModeRecordID = function() return 15 end }
+    local function lc(prefix, text, from) fire("CHAT_MSG_ADDON", prefix, text, "CHANNEL", from or "Cake-Other", "LCakebcn", 0, 4, "LCakebcn"); flush() end
+    local sent = #W.sent
+    lc("LayerCakeGrp", "GF~Tanky,2,1,0,0,0,57,WARRIOR,T,Searing Gorge;Grp,2,3,1,0,2,,,TD,")
+    eq(next(ns_LayerCake().listings), nil) -- nothing before the sender's check-in
+    lc("LayerCakeComms", "PNG~xx~60~MAGE~Stormwind~1~1.09~14", "Pvp") -- other rules
+    lc("LayerCakeGrp", "GF~Evil,2,1,0,0,1,58,ROGUE,D,", "Pvp"); eq(ns_LayerCake().listings.Evil, nil)
+    lc("LayerCakeComms", "PNG~yy~60~MAGE~Stormwind~1~1.09~15")
+    lc("LayerCakeGrp", "GF~Tanky,2,1,0,0,0,57,WARRIOR,T,Searing Gorge;Grp,2,3,1,0,2,,,TD,;Bad,2,1;Junk,999,1,0,0,0,,,,")
+    local l = ns_LayerCake().listings; eq(l.Tanky.size, 1); eq(l.Grp.size, 3); eq(l.Bad, nil); eq(l.Junk, nil)
+    search(core); core:Redraw()
+    local tank; for _, line in ipairs(ui.lines) do if line.player and line.player.name == "Tanky" then tank = line.player end end
+    eq(tank ~= nil, true); eq(tank.layerCake, true); eq(tank.shard, nil); eq(tank.roles.TANK, true); eq(tank.zone, "Searing Gorge")
+    lc("LayerCakeGrp", "GX~Tanky", "Someone"); eq(ns_LayerCake().listings.Tanky ~= nil, true) -- only its sender takes it back
+    lc("LayerCakeGrp", "GX~Tanky"); eq(ns_LayerCake().listings.Tanky, nil)
+    eq(#W.sent, sent) -- listening only
+    core.db.layerCake = false; core:Redraw()
+    for _, line in ipairs(ui.lines) do if line.group and line.group.leader == "Grp" then error("still shown") end end
+    _G.C_GameRules = nil
+end },
 { "realm sharing joins a hidden channel after LookingForGroup, sends there too, hears others, and can be turned off", function()
     local core = boot(); W.guild = false; W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); eq(#W.sent, 0)
-    advance(10); eq(table.concat(W.joins, ","), "LookingForGroup,LFGRadarNet"); eq(#W.sent, 1); eq(W.sent[1].kind, "CHANNEL"); eq(W.sent[1].target, "3")
+    advance(10); eq(table.concat(W.joins, ","), "LookingForGroup,LFGRadarNet,LCakebcn"); eq(#W.sent, 1); eq(W.sent[1].kind, "CHANNEL"); eq(W.sent[1].target, "3")
     W.guild = true; advance(90); eq(#W.sent, 3); eq(W.sent[2].kind, "GUILD"); eq(W.sent[3].kind, "CHANNEL")
     fire("CHAT_MSG_ADDON", "LFGRadar", "1L;1;60;PRIEST;H;1;0;0;0", "CHANNEL", "Far", "LFGRadarNet", 0, 3, "LFGRadarNet"); flush(); eq(Peers_heard().Far.guildAt, nil)
     fire("CHAT_MSG_ADDON", "LFGRadar", "1L;1;60;PRIEST;H;1;0;0;0", "CHANNEL", "Other", "Mine", 0, 5, "Mine"); flush(); eq(Peers_heard().Other, nil)
@@ -809,7 +824,8 @@ end },
     fire("CHAT_MSG_ADDON", "LFGRadar", "1L;1;60;PRIEST;H;1;0;0;0", "CHANNEL", "Far", "LFGRadarNet", 0, 3, "LFGRadarNet"); flush(); eq(Peers_heard().Far, nil)
     W.ns.Peers:SetRealm(true); advance(10); eq(W.channels[3], "LFGRadarNet"); eq(W.sent[#W.sent].kind, "CHANNEL")
     W.ns.Peers:SetOn(false); eq(W.channels[3], nil); W.ns.Peers:SetOn(true); advance(10); eq(W.channels[3], "LFGRadarNet")
-    table.remove(W.channels, 3); fire("PLAYER_ENTERING_WORLD"); advance(10); eq(W.channels[3], "LFGRadarNet")
+    LeaveChannelByName("LFGRadarNet"); eq(GetChannelName("LFGRadarNet"), 0)
+    fire("PLAYER_ENTERING_WORLD"); advance(10); eq(GetChannelName("LFGRadarNet") > 0, true)
 end },
 { "a late join after sharing was turned off is left at once, and realm sharing works without other channels", function()
     local core = boot(); W.ns.Peers:SetRealm(false); W.channels[#W.channels + 1] = "LFGRadarNet"
@@ -903,7 +919,7 @@ end },
     W.ns.Peers:SetOn(false); eq(ui.ShardLines(core)[2], "Turn on sharing to hear from other users")
 end },
 { "OpenGroup users: hello and answer, their listings show once, ours goes to them", function()
-    local core, ui = boot(); local Link = W.ns.Link; W.channels = { "General", "Trade 48" }; core:SelectActivity(2, 1)
+    local core, ui = boot(); local Link = W.ns.Link; W.channels = { "General", "Trade 48" }; core:Browse(2, 1)
     local function og(name, text) fire("CHAT_MSG_ADDON", "OpenGroup", text, "WHISPER", name); flush() end
     local function whispers(to) local out = {} for _, s in ipairs(W.sent) do if s.prefix == "OpenGroup" and (not to or s.target == to) then out[#out + 1] = s.text end end return out end
     og("Far-Other", "H1;84;60;0.6.3-beta;0.6.3-beta"); advance(1)
@@ -937,7 +953,7 @@ end },
     W.ns.Peers:SetRealm(false); local n = #whispers(); og("New", "H1;84;60;;x"); advance(100); eq(#whispers(), n); eq(next(Link:Heard()), nil)
 end },
 { "the LFG tool's groups go to users on other shards like OpenGroup does, and players nearby get a hidden hello", function()
-    local core = boot(); local Link = W.ns.Link; W.channels = { "General", "Trade 48" }; core:SelectActivity(2, 1)
+    local core = boot(); local Link = W.ns.Link; W.channels = { "General", "Trade 48" }; core:Browse(2, 1)
     local function og(name, text) fire("CHAT_MSG_ADDON", "OpenGroup", text, "WHISPER", name); flush() end
     local function whispers(to) local out = {} for _, s in ipairs(W.sent) do if s.prefix == "OpenGroup" and (not to or s.target == to) then out[#out + 1] = s.text end end return out end
     og("Far-Other", "H1;84;60;;x"); og("Zed", "H1;48;60;;x"); advance(3)
@@ -977,7 +993,7 @@ end },
     local list = ui.listMenu; eq(list.shown, true)
     local row; for _, r in ipairs(list.rows) do if r.shown and r.item and r.item.text:find("Stratholme", 1, true) then row = r end end
     row.scripts.OnClick(row); eq(d.acts.label.text_:find("Stratholme", 1, true) ~= nil, true); eq(list.shown, true) -- ticks stay open
-    eq(row.mark.shown, true); eq(row.box.shown, true)
+    eq(row.mark.shown, true); eq(row.check.fill.shown, true)
     d.style.scripts.OnClick(d.style); local pick; for _, r in ipairs(list.rows) do if r.item and r.item.text == "Competitive" then pick = r end end
     pick.scripts.OnClick(pick); eq(d.style.label.text_, "Competitive"); eq(list.shown, false) -- one choice: closes
     d.style.scripts.OnClick(d.style); eq(list.shown, true); d.style.scripts.OnClick(d.style); eq(list.shown, false) -- the button again closes it
@@ -995,7 +1011,7 @@ end },
     W.party[#W.party + 1] = { name = "Friend", role = "HEALER" }; fire("GROUP_ROSTER_UPDATE"); flush(); core:Redraw()
     eq(ui.listingButton.label.text_, "List Group")
 end },
-{ "a new listing starts with nothing picked, or with the one dungeon the window shows; the name opens it", function()
+{ "a new listing starts with nothing picked, whatever the window shows; the name opens it", function()
     local core, ui = boot({ char = { draft = { categoryID = 2, ids = { 1, 2 } } } }); W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
     ui.listingButton.scripts.OnClick(ui.listingButton)
     eq(#core:Draft().ids, 0); eq(ui.drawer.acts.label.text_:find("Pick one or more", 1, true) ~= nil, true); eq(ui.drawer.post.inactive, true)
@@ -1003,9 +1019,52 @@ end },
     core.char.categoryID, core.char.activityID = 2, 2 -- looking at Stratholme, not listed
     local name = ui.activityButton; name.scripts.OnClick(name); flush()
     eq(not ui.browseShown, true); eq(ui.drawer.shown, true); eq(ui.listMenu.shown, true); eq(ui.listMenu.owner, ui.drawer.acts)
-    eq(core:Draft().ids[1], 2); eq(#core:Draft().ids, 1)
-    local ticked = 0; for _, r in ipairs(ui.listMenu.rows) do if r.shown and r.mark.shown then ticked = ticked + 1 end end; eq(ticked, 1)
+    eq(#core:Draft().ids, 0)
     ui.listMenu:Hide()
+end },
+{ "the activities list: every level apart at the top, then one All box with a dash for some, and it stays open", function()
+    local core, ui = boot(); W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    core.char.categoryID, core.char.activityID = 2, 2
+    local name = ui.activityButton; name.scripts.OnClick(name); flush()
+    local list = ui.listMenu; eq(list.shown, true)
+    local function row(text) for _, r in ipairs(list.rows) do if r.shown and plain(r.label.text_) == text then return r end end end
+    local function labels() local out = {} for _, r in ipairs(list.rows) do if r.shown then out[#out + 1] = plain(r.label.text_) end end return out end
+    local l = labels(); eq(l[2], "Show activities for every level"); eq(l[4], "All")
+    local sw = row("Show activities for every level"); eq(sw.switch.track.shown, true); eq(sw.check.ring.shown, false) -- a switch, not a tick
+    eq(list.rows[3].rule.shown, true) -- a thin line between the switch and the ticks
+    local all = row("All"); eq(all.mark.shown, false); eq(all.dash.shown, false)
+    eq(row(l[5]).item.depth, 1) -- the activities sit under All
+    local shown = #W.ns.Adapter.Activities(2, core.db.everyLevel)
+    row(l[5]).scripts.OnClick(row(l[5])); all = row("All"); eq(all.dash.shown, shown > 1); eq(list.shown, true)
+    all.scripts.OnClick(all); eq(#core:Draft().ids, shown); all = row("All"); eq(all.mark.shown, true); eq(all.dash.shown, false) -- dash: selects all
+    all.scripts.OnClick(all); eq(#core:Draft().ids, 0); all = row("All"); eq(all.mark.shown, false); eq(list.shown, true) -- again: clears
+    row("Show activities for every level").scripts.OnClick(row("Show activities for every level")); eq(core.db.everyLevel, true); eq(list.shown, true)
+    eq(#labels() > #l, true) -- more activities now
+    list:Hide()
+end },
+{ "classes: one All classes box in the filter list and in Settings; a dash for some, a click selects all, again clears", function()
+    local core, ui = boot(); local n = #W.ns.Adapter.Classes()
+    local function hidden() local c = 0 for _ in pairs(core.char.hiddenClasses) do c = c + 1 end return c end
+    ui:OpenFilters(ui.frame); local all = W.menu.Classes["All classes"]; eq(all.selected(), true)
+    all.select(); eq(hidden(), n); eq(all.selected(), false)
+    core:ToggleClass("MAGE"); eq(all.selected(), "some"); all.select(); eq(hidden(), 0)
+    ui:OpenSettings(); ui.controls["All classes"].select(); eq(hidden(), n); ui.controls["All classes"].select(); eq(hidden(), 0)
+    eq(ui.controls["Clear filters"] ~= nil, true)
+end },
+{ "opened while not listed: empty, nothing from last time; listed or back after combat: as it was", function()
+    local core, ui = boot(); W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    core.char.categoryID, core.char.activityID = 2, 2; post{ name = "Old", t = true, acts = { 2 } }; search(core); flush()
+    eq(#core.groups.TANK, 1)
+    LFGRadar_Toggle(); flush(); LFGRadar_Toggle(); flush(); core:Redraw()
+    eq(core.char.activityID, nil); eq(core.status, "never"); eq(next(core.players), nil)
+    eq(plain(ui.activityText.text_):find("Blackrock", 1, true), nil)
+    core:Browse(2, 2); eq(W.searches[#W.searches].ids[1], 2) -- Browse still fills it
+    core:StopBrowsing(); search(core); flush()
+    W.listed, W.entry = true, { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); search(core); flush()
+    LFGRadar_Toggle(); LFGRadar_Toggle(); eq(core.status ~= "never", true) -- listed: kept
+    W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); if not core:IsVisible() then LFGRadar_Toggle() end
+    core.char.activityID = 2; search(core); flush(); eq(core:IsVisible(), true)
+    fire("PLAYER_REGEN_DISABLED"); fire("PLAYER_REGEN_ENABLED"); eq(core.char.activityID, 2); eq(core.status ~= "never", true)
 end },
 { "roles and playstyle stick from the last listing", function()
     local core, ui = boot({ char = { draft = { categoryID = 2, playstyle = 3, roles = { TANK = true, HEALER = false, DAMAGER = true } } } })
@@ -1029,7 +1088,7 @@ end },
     local core, ui = boot(); W.listed, W.entry = true, { 2 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); search(core); flush(); core:Redraw()
     local b = ui.activityButton; b.scripts.OnClick(b); flush()
     local function row(text) for _, r in ipairs(ui.listMenu.rows) do if r.shown and r.item and r.item.text:find(text, 1, true) then return r end end end
-    local other; for _, r in ipairs(ui.listMenu.rows) do if r.shown and r.item and r.item.selected and not r.mark.shown then other = r; break end end
+    local other; for _, r in ipairs(ui.listMenu.rows) do if r.shown and r.item and r.item.selected and not r.mark.shown and not r.item.text:find("every level", 1, true) then other = r; break end end
     other.scripts.OnClick(other); eq(#core:Draft().ids, 2)
     fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); flush(); eq(#core:Draft().ids, 2) -- the game's update does not undo the tick
     ui.listMenu:Hide(); ui.drawer.post.scripts.OnClick(ui.drawer.post); eq(W.posted.kind, "update"); eq(#W.posted.data.activityIDs, 2)
@@ -1163,6 +1222,7 @@ end },
     ui.browseButton.scripts.OnClick(ui.browseButton); local s = ui.browseStrip; eq(ui.browseShown, true)
     s.kind.scripts.OnClick(s.kind); W.menu.Raids.select(114); eq(ui.ActivityText(core), "Browsing: Raids, any for my level")
     s.acts.scripts.OnClick(s.acts); eq(find(W.menu, "Molten Core"), nil) -- level 60 only
+    eq(W.menu.order[1], "Show activities for every level") -- at the top, quick to switch
     W.menu["Show activities for every level"].select(); eq(core.db.everyLevel, true)
     eq(#select(2, core:WantedActivities(true)), 3); eq(core:Category(true), 2) -- what we look for, without browsing
     s.acts.scripts.OnClick(s.acts); find(W.menu, "Molten Core").select(4)
@@ -1225,7 +1285,7 @@ end },
     OpenGroup = nil
 end },
 { "OpenGroup: nothing goes out in an instance, and when OpenGroup is installed we only read its listings", function()
-    local core = boot(); W.channels = { "General", "Trade 48" }; core:SelectActivity(2, 1)
+    local core = boot(); W.channels = { "General", "Trade 48" }; core:Browse(2, 1)
     OpenGroup = { listings = { Tank = { leader = "Tank", shard = 9, level = 60, size = 1, class = "WARRIOR", need = 1, acts = { 1 }, got = time() - 10, hops = 0 } } }
     fire("CHAT_MSG_ADDON", "OpenGroup", "H1;84;60;;x", "WHISPER", "Far"); advance(5)
     for _, s in ipairs(W.sent) do eq(s.prefix == "OpenGroup", false) end
@@ -1238,7 +1298,7 @@ end },
     for _, s in ipairs(W.sent) do eq(s.prefix == "OpenGroup", false) end
 end },
 { "OpenGroup: delists, relays and digests can't undo the leader's word; ignored players get nothing", function()
-    local core = boot(); local Link = W.ns.Link; W.channels = { "General", "Trade 48" }; core:SelectActivity(2, 1)
+    local core = boot(); local Link = W.ns.Link; W.channels = { "General", "Trade 48" }; core:Browse(2, 1)
     local function og(name, text) fire("CHAT_MSG_ADDON", "OpenGroup", text, "WHISPER", name); flush() end
     og("Sir Lance", "L1;Sir Lance;5;84;58;1;10;0;PRIEST;2;2;1;0;0;;"); eq(Link.listings["Sir Lance"] ~= nil, true)
     og("Mid", "F1;84;1;1;1;Sir Lance/1/1/2/5"); eq(Link.listings["Sir Lance"].classFile, "PRIEST")
@@ -1422,6 +1482,18 @@ end },
     _G.StaticPopup1 = nil
     print = old
 end },
+{ "no invite note when not looking for a group: not listed and no Refresh lately", function()
+    local core, ui = boot(); W.listed = false; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    local lines, old = {}, print; print = function(s) lines[#lines + 1] = s end
+    fire("PARTY_INVITE_REQUEST", "Friend", false, false, false, true, false)
+    eq(ui.invite == nil or not ui.invite.shown, true); eq(#lines, 0)
+    search(core); advance(11 * 60); fire("PARTY_INVITE_REQUEST", "Friend", false, false, false, true, false)
+    eq(ui.invite == nil or not ui.invite.shown, true) -- searched, but a while ago
+    search(core); fire("PARTY_INVITE_REQUEST", "Friend", false, false, false, true, false); eq(ui.invite.shown, true)
+    fire("PARTY_INVITE_CANCEL"); W.listed, W.entry = true, { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); advance(11 * 60)
+    fire("PARTY_INVITE_REQUEST", "Friend", false, false, false, true, false); eq(ui.invite.shown, true) -- listed
+    print = old
+end },
 { "LFG Radar's font and icons are used, but a font another addon chose wins, and the setting turns both off", function()
     local made = {}
     _G.CreateFont = function(name) local f = { name = name }
@@ -1545,6 +1617,34 @@ end },
     eq(lines[#lines][1], "Open: Healer, DPS")
     GameTooltip:SetOwner(UIParent); ui:AddComposition({ og = true, need = 6, size = 3 })
     lines = GameTooltip.lines_; eq(lines[1][1], "3 in the group"); eq(lines[2][1], "Open: Healer, DPS")
+end },
+{ "a raid with room needs every role: tooltip, invite note, OpenGroup digest and own listing agree", function()
+    local core, ui = boot(); local Logic = W.ns.Logic
+    local counts = { TANK = 2, HEALER = 1, DAMAGER = 3 }
+    local free, open = Logic.OpenRoles(counts, 6, 40); eq(free, 34); eq(open.TANK, 34); eq(open.HEALER, 34); eq(open.DAMAGER, 34)
+    free, open = Logic.OpenRoles(counts, 40, 40); eq(free, 0); eq(next(open), nil)
+    free, open = Logic.OpenRoles({ TANK = 1, HEALER = 0, DAMAGER = 2 }, 3); eq(free, 2); eq(open.TANK, nil); eq(open.HEALER, 1); eq(open.DAMAGER, 1)
+    eq(Logic.LFMText("Molten Core", counts, 6, 40), "LFM Molten Core, 6/40")
+    GameTooltip:SetOwner(UIParent); ui:AddComposition({ counts = counts, size = 6, slots = 40 })
+    local lines = GameTooltip.lines_; eq(lines[#lines][1], "Open: 34 more, any role")
+    local text = ui:InviteText({ activityIDs = { 4 }, size = 6, slots = 40, counts = counts, from = "the LFG tool", age = 5 })
+    assert(text:find("6/40, needs 34 more, any role", 1, true), text)
+    text = ui:InviteText({ activityIDs = { 1 }, size = 3, slots = 5, counts = { TANK = 1, DAMAGER = 2 }, from = "the LFG tool", age = 5 })
+    assert(text:find("3/5, needs 1 healer, 1 dps", 1, true), text)
+    core.refreshedAt = GetTime(); core.players = {}
+    core.listedGroups = { { leader = "Raider", activityIDs = { 4 }, size = 6, slots = 40, counts = counts } }
+    local items = W.ns.Link:DigestItems(); eq(#items, 1); eq(items[1].need, 7)
+    core.listedGroups[1].size = 40; eq(W.ns.Link:DigestItems()[1].need, 0)
+end },
+{ "a new conversation when 25 are kept opens the window filled in, and the oldest is dropped", function()
+    local chats = {}
+    for i = 1, 25 do chats["Old" .. i] = { lines = {}, at = time() - 1000 + i, target = "Old" .. i, closed = i > 10 or nil } end
+    local core, ui = boot({ db = { whispers = chats } }, { whisperWindow = true })
+    post{ name = "Fresh", t = true }; search(core)
+    ui:WhisperRow("Fresh", { player = core.groups.TANK[1] })
+    local f = ui.whispers; eq(f.key, "Fresh"); eq(f.box:GetText() ~= "", true)
+    eq(chats.Old1, nil); local n = 0; for _ in pairs(chats) do n = n + 1 end; eq(n, 25)
+    eq(f.names[1].label.text_, "Fresh"); eq(f.names[11].shown, false)
 end },
 { "a new user is told once that sharing now reaches the realm", function()
     local lines, old = {}, print; print = function(s) lines[#lines + 1] = s end

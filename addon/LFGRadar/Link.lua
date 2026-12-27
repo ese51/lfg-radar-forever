@@ -215,8 +215,9 @@ local function needOf(own)
     if own.size == 1 then
         for role, bit in pairs(ROLE_BIT) do if own.roles[role] then need = need + bit end end
     else
+        local _, open = ns.Logic.OpenRoles(own.counts, own.size, own.slots or Adapter.Slots(own.activityIDs))
         for role, bit in pairs(ROLE_BIT) do
-            if (own.counts[role] or 0) < (ns.Logic.SLOTS[role] or 0) or own.size > ns.Logic.PARTY_SIZE then need = need + bit end
+            if open[role] then need = need + bit end
         end
     end
     return need
@@ -484,7 +485,7 @@ function Link:DigestItems()
     for _, p in pairs(core.players or {}) do add(p.name, p.activityIDs, 1, needBits(p.roles or {})) end
     for _, g in pairs(core.listedGroups or {}) do
         local open = {}
-        for role, slots in pairs(ns.Logic.SLOTS) do open[role] = (g.counts and g.counts[role] or 0) < slots end
+        for role, missing in pairs(select(2, ns.Logic.OpenRoles(g.counts, g.size or 2, g.slots))) do open[role] = missing > 0 end
         add(g.leader or "", g.activityIDs, g.size or 2, needBits(open))
     end
     table.sort(items, function(a, b) return a.leader < b.leader end)
@@ -634,12 +635,22 @@ function Link:Heard()
                 got = r.got, passedOn = true }
         end
     end
+    -- What LayerCake users passed on, where nobody nearer told us: no shard number, but who is in and their roles.
+    for leader, l in pairs(ns.LayerCake and ns.LayerCake:On() and ns.LayerCake.listings or {}) do
+        if not source[leader] then
+            source[leader] = { leader = leader, level = l.level or 0, size = l.size, classFile = l.classFile or "", need = 0,
+                acts = { l.activity }, got = l.got, passedOn = true, layerCake = true, roles = l.roles, zone = l.zone,
+                counts = l.size > 1 and { TANK = l.tanks, HEALER = l.healers, DAMAGER = l.dps } or nil }
+        end
+    end
     for leader, l in pairs(source) do
         local name = Adapter.Short(l.leader or leader)
         local need, size = l.need or 0, l.size or 1
         local listing = { activityIDs = l.acts, level = l.level or 0, classFile = l.classFile ~= "" and l.classFile or nil, size = size,
             shard = l.shard ~= 0 and l.shard or nil, og = true, passedOn = l.passedOn, classless = true, need = need }
-        if size == 1 then
+        if l.layerCake then
+            listing.og, listing.layerCake, listing.roles, listing.counts, listing.need = nil, true, l.roles, l.counts, nil
+        elseif size == 1 then
             listing.roles = { TANK = has(need, 1), HEALER = has(need, 2), DAMAGER = has(need, 4) }
         else -- OpenGroup says which roles are wanted, not who is in: a guess from that
             local tank = has(need, 1) and 0 or 1
@@ -649,6 +660,7 @@ function Link:Heard()
         local entry = name and not Adapter.IsIgnored(name) and Adapter.PeerEntry(name, listing)
         if entry then
             entry.heardAt, entry.listedAt = l.got, l.got
+            if l.layerCake then entry.peer, entry.layerCake, entry.zone = nil, true, l.zone end
             out[name] = entry
         end
     end

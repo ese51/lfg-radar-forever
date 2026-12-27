@@ -692,7 +692,7 @@ end
 
 -- The channel's join and leave lines have no place in a chat window.
 local function isNetNotice(_, _, _, _, _, channel, _, _, _, _, base)
-    return isNet(channel, base)
+    return isNet(channel, base) or ns.LayerCake ~= nil and ns.LayerCake.IsNotice(channel, base)
 end
 
 -- kind and channel names of a CHAT_MSG_CHANNEL_NOTICE: "YOU_JOINED", "YOU_LEFT" and others; true if it is about our channel.
@@ -709,6 +709,7 @@ local OG_PREFIX = "OpenGroup"
 function Adapter.RegisterMessages()
     C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
     if not Adapter.OpenGroupLoaded() then C_ChatInfo.RegisterAddonMessagePrefix(OG_PREFIX) end
+    if ns.LayerCake then ns.LayerCake.RegisterMessages() end
     local add = ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter
     if not add then return end
     for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE" }) do
@@ -764,12 +765,6 @@ end
 -- Returns true if the client accepted it.
 function Adapter.WhisperOG(name, text)
     local result = C_ChatInfo.SendAddonMessage(OG_PREFIX, text, "WHISPER", name)
-    return result == true or result == 0
-end
-
-function Adapter.GuildOG(text)
-    if not IsInGuild() then return false end
-    local result = C_ChatInfo.SendAddonMessage(OG_PREFIX, text, "GUILD")
     return result == true or result == 0
 end
 

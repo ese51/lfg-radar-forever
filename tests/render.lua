@@ -47,6 +47,12 @@ local assets = {
     ["UI-RaidTargetingIcon_1"] = { {1, .85, .2}, [[<path fill="currentColor" d="m8 1 2.1 4.6 5 .6-3.700 3.400 1 5L8 12.100 3.600 14.600l1-5L.900 6.200l5-.600z"/>]] },
     ["ReadyCheck-Waiting"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.2" d="M4 5a4 3 0 1 1 8 0c0 3-4 2-4 5"/><circle fill="currentColor" cx="8" cy="13" r="1.2"/>]] },
     ["UI-ChatIcon-Chat-Up"] = { {.85, .8, .7}, [[<path fill="#080604" stroke="#080604" stroke-width="2.2" stroke-linejoin="round" d="M2.6 2.4h10.8a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.6l-3.4 3.3v-3.3h-.6a1 1 0 0 1-1-1V3.4a1 1 0 0 1 1-1z"/> <path fill="#fff3d6" d="M2.6 2.4h10.8a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.6l-3.4 3.3v-3.3h-.6a1 1 0 0 1-1-1V3.4a1 1 0 0 1 1-1z"/> <path fill="#d6c29a" d="M1.6 8.3h12.8v1.3a1 1 0 0 1-1 1H6.6l-3.4 3.3v-3.3h-.6a1 1 0 0 1-1-1z"/> <circle cx="5.2" cy="6.2" r="1" fill="#4f3e24"/> <circle cx="8" cy="6.2" r="1" fill="#4f3e24"/> <circle cx="10.8" cy="6.2" r="1" fill="#4f3e24"/>]] },
+    ["check-fill"] = { WHITE, [[<rect x=".5" y=".5" width="15" height="15" rx="3.5" fill="currentColor"/>]] },
+    ["check-ring"] = { WHITE, [[<rect x="1.25" y="1.25" width="13.5" height="13.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>]] },
+    ["check-mark"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m4 8.25 2.75 2.75L12 5"/>]] },
+    ["check-dash"] = { WHITE, [[<path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M4.5 8h7"/>]] },
+    ["switch-track"] = { WHITE, [[<rect x=".5" y=".5" width="15" height="15" rx="7.5" fill="currentColor"/>]] },
+    ["switch-knob"] = { WHITE, [[<circle cx="8" cy="8" r="6.5" fill="currentColor"/>]] },
     ["UI-Dialog-Icon-AlertNew"] = { WHITE, [[<path d="m8 1 7 13H1z" fill="currentColor"/><path stroke="#25180b" stroke-width="1.5" d="M8 5v4m0 1.5v1.5"/>]] },
 }
 local grip = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="1" d="m3 14 11-11M7 14l7-7m-3 7 3-3"/>]] }
@@ -316,6 +322,7 @@ local scenarios = {
     { title = "Whisper window", whispers = true },
     { title = "Who window", who = true },
     { title = "Activities picker", two = true, tall = true, drawer = true, padList = true },
+    { title = "Activities picker, some ticked", two = true, tall = true, drawer = true, padList = true, someTicked = true },
     { title = "Type dropdown", two = true, tall = true, drawer = true, padList = "kind" },
     { title = "Filters, guild and friends", filter = true, known = true, groups = true },
     { title = "Chat with a friend", known = true, chat = true, filled = true },
@@ -399,6 +406,11 @@ for index, scenario in ipairs(scenarios) do
         ui:ToggleDrawer(true)
         local d = core:Draft(); d.playstyle, d.voice, d.newPlayers = 2, 0, true
         ui:RenderDrawer()
+        if scenario.someTicked then -- one of two: the All box shows a dash
+            for i = #d.ids, 2, -1 do d.ids[i] = nil end
+            if #d.ids == 0 then d.ids[1] = 2 end
+            core.db.everyLevel = true
+        end
         if scenario.padList then
             local b = ui.drawer[scenario.padList == true and "acts" or scenario.padList]
             b.scripts.OnClick(b)

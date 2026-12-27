@@ -108,18 +108,11 @@ function Core:ChangeActivity(pickedFor)
     self:QueueRedraw()
 end
 
-function Core:SelectActivity(categoryID, activityID)
-    self:UpdateListing()
-    self.char.categoryID, self.char.activityID = categoryID, activityID
-    self:ChangeActivity(Logic.ListingKey(self.listing))
-end
-
 -- Browse: look at any type and activity from a click. The listing, what we look for and the alerts for the
--- listing stay as they are; StopBrowsing puts back what the window showed before.
+-- listing stay as they are; StopBrowsing goes back to them with a new search.
 function Core:Browse(categoryID, activityID)
     if not self.browse then
-        self.browse = { back = { players = self.players, listedGroups = self.listedGroups, searched = self.searched,
-            refreshedAt = self.refreshedAt, status = self.status, stale = self.stale } }
+        self.browse = {}
     end
     local b = self.browse
     b.categoryID, b.activityID, b.wanted, b.list = categoryID, activityID, nil, nil
@@ -153,10 +146,8 @@ function Core:Draft()
     local saved = self.char.draft or {}
     local d = live or { categoryID = saved.categoryID or self:Category(true), ids = {}, newPlayers = saved.newPlayers or false,
         playstyle = saved.playstyle or 2, voice = saved.voice }
-    -- a new listing starts with what the window shows you looking for (one dungeon you picked), else nothing
+    -- a new listing starts with nothing ticked
     d.categoryID = d.categoryID or self:Category(true)
-    local picked = self.char.activityID
-    if not live and picked and (self.char.categoryID or d.categoryID) == d.categoryID then d.ids = { picked } end
     -- roles and playstyle stick from the last listing (this character); the game keeps the roles too
     d.roles = Adapter.SoloRoles()
     if not live and not (d.roles.TANK or d.roles.HEALER or d.roles.DAMAGER) and saved.roles then
@@ -210,10 +201,6 @@ function Core:Delist()
     if not Adapter.Delist() then say("Delisting isn't available here: use the game's LFG window."); return false end
     self.draft = nil
     return true
-end
-
-function Core:FollowListing()
-    self:ChangeActivity(nil)
 end
 
 -- Records the people a filter change brings into view as alerted.
@@ -313,6 +300,15 @@ end
 function Core:SetVisible(visible)
     if self.db.autoShow then self.override = visible else self.db.shown = visible end
     UI:SetShown(visible)
+end
+
+-- Opened while not listed: a clean slate, nothing from last time. Browse or Refresh fills it.
+function Core:StartFresh()
+    if C_LFGList.HasActiveEntryInfo() or self.browse then return end
+    self.char.activityID, self.char.pickedFor = nil, nil
+    self.wanted, self.alerted = nil, {}
+    dropSearch()
+    self:ForgetResults()
 end
 
 function Core:ToggleAutoShow()
@@ -609,6 +605,25 @@ function Core:ToggleClass(classFile)
     self:Redraw(true)
 end
 
+-- The class filter's "All" box: true when every class shows, false when none does, "some" between.
+function Core:ClassesState()
+    local shown, total = 0, 0
+    for _, class in ipairs(Adapter.Classes()) do
+        total = total + 1
+        if not self.char.hiddenClasses[class.file] then shown = shown + 1 end
+    end
+    return shown == total or shown > 0 and "some"
+end
+
+-- Ticking "All": every class when not all show (a dash selects all), none when all do.
+function Core:ToggleAllClasses()
+    drawNews()
+    local hidden = {}
+    if self:ClassesState() == true then for _, class in ipairs(Adapter.Classes()) do hidden[class.file] = true end end
+    self.char.hiddenClasses = hidden
+    self:Redraw(true)
+end
+
 function Core:ClearFilters()
     drawNews()
     self.char.minLevel, self.char.maxLevel, self.char.hiddenClasses = nil, nil, {}
@@ -748,13 +763,15 @@ function Core:JoinChannels()
     if self.joining then return end
     local tries = 0
     local function wanted()
-        return self.db.joinLFG and not self.joinedLFG, self.db.share and self.db.shareRealm and not Adapter.InNet()
+        return self.db.joinLFG and not self.joinedLFG,
+            self.db.share and self.db.shareRealm and (not Adapter.InNet() or ns.LayerCake:On() and not ns.LayerCake.InChannel())
     end
     local function try()
         self.joining = false
         local lfg, net = wanted()
         if lfg then self.joinedLFG = Adapter.JoinLFGChannel() end
         if net then Adapter.JoinNet(tries >= 2) end -- asked after LookingForGroup, so that one gets the lower number
+        if net and Adapter.InNet() then ns.LayerCake:Join() end -- LayerCake's channel last: ours keeps its number
         tries = tries + 1
         lfg, net = wanted()
         if not (lfg or net) or tries >= JOIN_TRIES then return end
@@ -783,8 +800,9 @@ function Core:StartTicking()
             if now - post.heardAt > POST_KEPT then self.heardPosts[name] = nil end
         end
         Peers:Prune(now)
+        ns.LayerCake:Prune(now)
         Peers:Update() -- keeps ticking while we are listed
-        if next(self.heardPosts) or next(Peers.heard) or next(Peers.results) then self:StartTicking() end
+        if next(self.heardPosts) or next(Peers.heard) or next(Peers.results) or next(ns.LayerCake.listings) then self:StartTicking() end
         self:QueueRedraw()
     end)
 end
@@ -825,6 +843,7 @@ function handlers.ADDON_LOADED(name)
     LFGRadarCharDB = fill(LFGRadarCharDB or {}, { categoryID = DUNGEONS, roles = {}, hiddenClasses = {} })
     Core.db, Core.char = LFGRadarDB, LFGRadarCharDB
     UI:Create(Core)
+    ns.LayerCake:Start(Core)
     Peers:Start(Core)
     Core.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?"
     ns.Link:Init(Core)
@@ -939,8 +958,16 @@ function handlers.CHAT_MSG_CHANNEL(text, sender, _, channelName, _, _, _, _, bas
     Core:HearPost(Adapter.ChannelLabel(channelName), text, sender, guid, shard)
 end
 -- A party invite: what LFG Radar knows the inviter is looking for, shown beside the game's invite.
+-- Looking for a group: listed, or searched with LFG Radar in the last few minutes.
+local LOOKING_FOR = 10 * 60
+function Core:LookingForGroup()
+    if C_LFGList.HasActiveEntryInfo() then return true end
+    return self.refreshedAt ~= nil and GetTime() - self.refreshedAt < LOOKING_FOR
+end
+
 function handlers.PARTY_INVITE_REQUEST(name, _, _, _, _, isCrossShard)
     if Adapter.IsSecret(name) or type(name) ~= "string" then return end
+    if not Core:LookingForGroup() then return end -- an invite out of the blue: no dungeon note about it
     UI:ShowInvite(name, Core:InviteInfo(name), not Adapter.IsSecret(isCrossShard) and isCrossShard == true)
 end
 function handlers.PLAYER_REGEN_DISABLED() UI:HideForCombat() end
@@ -1001,7 +1028,7 @@ function Core:TrimChats()
         if not chat.at or time() - chat.at > CHAT_DAYS * 86400 then chats[key] = nil else list[#list + 1] = key end
     end
     table.sort(list, function(a, b) return chats[a].at > chats[b].at end)
-    for i = CHAT_MAX + 1, #list do chats[list[i]] = nil end
+    for i = #list, CHAT_MAX + 1, -1 do chats[list[i]] = nil; list[i] = nil end -- the oldest go, from the list too
     return list
 end
 
@@ -1078,6 +1105,11 @@ function handlers.UPDATE_MOUSEOVER_UNIT() ns.Link:NoteNearby("mouseover") end
 function handlers.NAME_PLATE_UNIT_ADDED(unit) ns.Link:NoteNearby(unit) end
 
 function handlers.CHAT_MSG_ADDON(prefix, text, distribution, sender, target, _, localID, channelName)
+    local lc, changed = ns.LayerCake:Receive(prefix, text, distribution, sender)
+    if lc then
+        if changed then Core:StartTicking(); Core:QueueRedraw() end
+        return
+    end
     local og, from = Adapter.ReadOGMessage(prefix, text, distribution, sender)
     if og then
         if ns.Link:Receive(og, from) then Core:StartTicking(); Core:QueueRedraw() end
@@ -1110,8 +1142,6 @@ handlers.ADDON_ACTION_BLOCKED, handlers.ADDON_ACTION_FORBIDDEN = blocked, blocke
 frame:RegisterEvent("ADDON_LOADED")
 frame:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
 
-BINDING_NAME_LFGRADAR_REFRESH = "Refresh players"
-BINDING_NAME_LFGRADAR_TOGGLE = "Show or hide window"
 function LFGRadar_Refresh() Core:Refresh() end
 -- A post asking for the roles the party misses, for the activity we look for; nil if nothing is missing.
 function Core:LFMText()
@@ -1234,6 +1264,25 @@ SlashCmdList.LFGRADAR = function(text)
         UI:ShowReport("/radar shard", lines)
     elseif command == "w" or command == "whispers" then
         UI:OpenWhispers()
+    elseif command == "lc" or command == "layercake" then
+        local lc, lines = ns.LayerCake, {}
+        local function say(line) print("|cffffd100LFG Radar:|r " .. line); lines[#lines + 1] = line end
+        if not lc:On() then say("Reading LayerCake listings is off (Settings > Sharing).") end
+        say(string.format("LayerCake channel: %s. LayerCake users heard in the last 15 minutes: %d.",
+            lc.InChannel() and "joined" or "not joined", lc:Users()))
+        local shown, wanted, total, missing, all = {}, Core:WantedActivities(), 0, 0, 0
+        for _, results in ipairs({ Core.players or {}, Core.listedGroups or {} }) do
+            for _, result in pairs(results) do shown[Core.ChatKey(result.name or result.leader or "")] = true end
+        end
+        for leader, l in pairs(lc.listings) do
+            all = all + 1
+            if wanted[l.activity] then
+                total = total + 1
+                if not shown[Core.ChatKey(leader)] then missing = missing + 1 end
+            end
+        end
+        say(string.format("Listings passed on: %d. For the dungeons you searched: %d, of them %d not in your LFG tool's results.", all, total, missing))
+        UI:ShowReport("/radar lc", lines)
     elseif command == "og" or command == "opengroup" then
         local lines = {}
         local function say(line)

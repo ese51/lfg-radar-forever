@@ -63,10 +63,14 @@ local function listMenu(owner, populate)
                     row.label = Theme.Font(row, "GameFontHighlightSmall", C.primary, "LEFT")
                     row.label:SetPoint("LEFT", 4, 0); row.label:SetPoint("RIGHT", -4, 0)
                     row.hover = Theme.Fill(row, "BACKGROUND", C.zebra); row.hover:Hide()
-                    -- a tick box, as in the drawer: a square that fills with gold when ticked
-                    row.box = Theme.Texture(row, "ARTWORK", C.border); row.box:SetSize(12, 12)
-                    row.inner = Theme.Texture(row, "ARTWORK", C.frame, 1); row.inner:SetSize(10, 10); row.inner:SetPoint("CENTER", row.box, "CENTER")
-                    row.mark = Theme.Texture(row, "OVERLAY", C.gold); row.mark:SetSize(6, 6); row.mark:SetPoint("CENTER", row.box, "CENTER")
+                    -- a tick box (rounded, filled with a tick or a dash when on), a gold dot for one choice of
+                    -- several, an on/off switch for a setting, or a thin line between groups
+                    row.check = Theme.CheckBox(row, 12)
+                    row.box, row.mark, row.dash = row.check.ring, row.check.mark, row.check.dash
+                    row.dot = Theme.Texture(row, "OVERLAY", C.gold); row.dot:SetSize(6, 6)
+                    row.switch = Theme.Switch(row, 22, 12)
+                    row.rule = Theme.Texture(row, "ARTWORK", C.goldRule); row.rule:SetHeight(1)
+                    row.rule:SetPoint("LEFT", 4, 0); row.rule:SetPoint("RIGHT", -4, 0)
                     row:SetScript("OnEnter", function(r) r.hover:SetShown(r.item and r.item.act ~= nil) end)
                     row:SetScript("OnLeave", function(r) r.hover:Hide() end)
                     row:SetScript("OnClick", function(r) if r.item and r.item.act then r.item.act() end end)
@@ -75,14 +79,19 @@ local function listMenu(owner, populate)
                 row.item = item
                 row:SetShown(item ~= nil)
                 if item then
-                    local indent = item.depth * 12
-                    local box = item.selected ~= nil
-                    -- one choice of several: a gold dot by the picked one; tick boxes: a square each
-                    row.box:SetShown(box and not item.radio); row.inner:SetShown(box and not item.radio)
-                    row.mark:SetShown(box and item.selected() or false)
-                    row.box:ClearAllPoints(); row.box:SetPoint("LEFT", 4 + indent, 0)
-                    row.label:ClearAllPoints(); row.label:SetPoint("LEFT", 4 + indent + (box and 16 or 0), 0); row.label:SetPoint("RIGHT", -4, 0)
-                    row.label:SetText(item.title and "|cffffd100" .. item.text .. "|r" or item.text)
+                    local indent = item.depth * 14 -- what depends on what, by its leading edge
+                    local box = item.selected ~= nil and not item.switch
+                    local state = item.selected and item.selected()
+                    row.check:SetShown(box and not item.radio)
+                    if box and not item.radio then row.check:SetState(state); row.check:SetPoint("LEFT", 4 + indent, 0) end
+                    row.dot:SetShown(item.radio and state == true or false)
+                    row.dot:ClearAllPoints(); row.dot:SetPoint("LEFT", 7 + indent, 0)
+                    row.switch:SetShown(item.switch == true)
+                    if item.switch then row.switch:SetState(state); row.switch:SetPoint("RIGHT", -4, 0) end
+                    row.rule:SetShown(item.divider == true)
+                    row.label:ClearAllPoints(); row.label:SetPoint("LEFT", 4 + indent + (box and 18 or 0), 0)
+                    row.label:SetPoint("RIGHT", item.switch and -30 or -4, 0)
+                    row.label:SetText(item.divider and "" or item.title and "|cffffd100" .. item.text .. "|r" or item.text)
                 end
             end
             self:SetSize(LIST_W, 12 + math.min(#self.items, LIST_MAX) * LIST_ROW)
@@ -96,7 +105,12 @@ local function listMenu(owner, populate)
             local n = {}
             local function add(item) item.depth, item.group = depth, group; items[#items + 1] = item; return item end
             function n:CreateTitle(text) add{ text = text or "", title = true } end
-            function n:CreateDivider() add{ text = "|cff5a5040--------|r" } end
+            function n:CreateDivider() add{ text = "", divider = true } end
+            -- On or off, for a setting: a switch at the right end of the row.
+            function n:CreateSwitch(text, isOn, setOn)
+                add{ text = text, switch = true, selected = function() return isOn() and true or false end,
+                    act = function() setOn(); list:Rebuild() end }
+            end
             function n:SetScrollMode() end
             function n:CreateRadio(text, isSelected, setSelected, data)
                 add{ text = text, radio = true, selected = function() return isSelected(data) end,
@@ -105,6 +119,12 @@ local function listMenu(owner, populate)
             function n:CreateCheckbox(text, isSelected, setSelected, data)
                 add{ text = text, selected = function() return isSelected(data) end, act = function() setSelected(data); list:Rebuild() end }
                 return { SetEnabled = function() end }
+            end
+            -- "All": a tick box for the items after it, shown indented under it. isSelected returns true, false
+            -- or "some" (a dash). Returns where those items go.
+            function n:CreateAllCheckbox(text, isSelected, setSelected)
+                add{ text = text, selected = isSelected, act = function() setSelected(); list:Rebuild() end }
+                return node(depth + 1, group)
             end
             function n:CreateButton(text, callback, data)
                 local item = add{ text = text }
@@ -539,8 +559,6 @@ function UI:PlaceMinimap()
 end
 
 -- Text size: the whole window grows with its text, so rows keep their room.
-UI.SIZES = { { "Small", .9 }, { "Normal", 1 }, { "Large", 1.15 }, { "Larger", 1.3 }, { "Largest", 1.5 } }
-
 function UI:ApplyScale()
     local db = self.core.db
     local scale, strip = db.scale or 1, self.miniFrame
@@ -588,9 +606,6 @@ function UI:ApplyPosition()
         self.frame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
     end
 end
-
--- Listed, and ours to change (not a group member's).
-function UI:CanChangeListing() return C_LFGList.HasActiveEntryInfo() and Adapter.CanEditListing() and true or false end
 
 -- From List Self or the listed name: the listing opens (or stays open) with its activities ticked, to add or
 -- remove some. Looking at another activity stops: this is about the listing.
@@ -647,6 +662,7 @@ function UI:SetShown(shown)
     if self.combatHidden then return end -- shown again after combat, as asked meanwhile
     local mini = self.core.db.mini
     local was = self.frame:IsShown() or self.miniFrame:IsShown()
+    if shown and not was and not self.restoring then self.core:StartFresh() end -- not queued: start clean
     if shown and not was then self.core:QueueRedraw() end -- OpenGroup's list isn't redrawn while we're closed
     if shown and mini and not self.miniFrame:IsShown() then self:ApplyMiniPosition() end
     self.frame:SetShown(shown and not mini)
@@ -947,6 +963,7 @@ function UI:ShowRowTip(button)
     end
     if entry.peer then GameTooltip:AddLine("Uses LFG Radar", unpack(C.check, 1, 3)) end
     if entry.og then GameTooltip:AddLine(entry.passedOn and "Passed on by an OpenGroup user" or "Uses OpenGroup", unpack(C.check, 1, 3)) end
+    if entry.layerCake then GameTooltip:AddLine("Passed on by a LayerCake user (shard not known)", unpack(C.check, 1, 3)) end
     if entry.shard then
         local same = entry.shard == self.core:Shard()
         GameTooltip:AddLine("Shard " .. entry.shard .. (same and " (your shard)" or ""), unpack(same and C.check or C.muted, 1, 3))
@@ -1474,10 +1491,14 @@ function UI:InviteText(info, crossShard, lookedUp)
     local extra = ""
     if info.size and info.slots then extra = string.format(", %d/%d", info.size, info.slots) end
     if info.counts and info.slots then
-        local slots, open = Logic.SLOTS, {}
-        for _, role in ipairs(Logic.ROLES) do
-            local missing = (slots[role] or 0) - (info.counts[role] or 0)
-            if missing > 0 then open[#open + 1] = missing .. " " .. LABEL[role]:lower() end
+        local free, missing, slots = Logic.OpenRoles(info.counts, info.size, info.slots)
+        local open = {}
+        if slots > Logic.PARTY_SIZE then
+            if free > 0 then open[1] = free .. " more, any role" end
+        else
+            for _, role in ipairs(Logic.ROLES) do
+                if missing[role] then open[#open + 1] = missing[role] .. " " .. LABEL[role]:lower() end
+            end
         end
         if #open > 0 then extra = extra .. ", needs " .. table.concat(open, ", ") end
     end
@@ -1711,7 +1732,9 @@ function UI:ShowAfterCombat()
     local hidden = self.combatHidden
     if not hidden then return end
     self.combatHidden = nil
+    self.restoring = true -- back after combat: as it was, not a fresh start
     self:SetShown(self.core:IsVisible())
+    self.restoring = nil
     for _, f in ipairs(hidden.windows) do
         if f == self.whispers then self:OpenWhispers(f.key, nil, nil, true) -- with what arrived meanwhile; the draft stays
         else
@@ -1775,6 +1798,7 @@ function UI:AddFilters(menu)
         for level = Adapter.MaxLevel(), 1, -1 do sub:CreateRadio(tostring(level), isSelected, select, level) end
     end
     local classes = menu:CreateButton("Classes")
+    classes = classes:CreateAllCheckbox("All classes", function() return core:ClassesState() end, function() core:ToggleAllClasses() end)
     for _, class in ipairs(Adapter.Classes()) do
         classes:CreateCheckbox(class.name, function() return not char.hiddenClasses[class.file] end,
             function() core:ToggleClass(class.file) end)
@@ -1789,21 +1813,6 @@ function UI:OpenFilters(owner)
 end
 
 local PLACEHOLDERS = "You can use {dungeon} {role} {class} {level} {size}. Leave it empty for the standard message."
-
-function UI:AddWhispers(menu)
-    local db = self.core.db
-    menu:CreateCheckbox("Whisper in LFG Radar's own window", function() return db.whisperWindow ~= false end,
-        function() db.whisperWindow = db.whisperWindow == false end)
-    menu:CreateCheckbox("Fill in a message", function() return db.fillWhisper end, function() db.fillWhisper = not db.fillWhisper end)
-    for _, kind in ipairs({ { "recruitText", "Message to players", Logic.RECRUIT_TEXT }, { "joinText", "Message to groups", Logic.JOIN_TEXT } }) do
-        local key, label, standard = unpack(kind)
-        menu:CreateButton(label .. "...", function()
-            Adapter.AskText(label .. "\n\n" .. PLACEHOLDERS, db[key] or standard, function(text)
-                db[key] = text ~= "" and text ~= standard and text or nil
-            end)
-        end)
-    end
-end
 
 function UI:AddHidden(root, inline)
     local core, list = self.core, self.core:HiddenPlayers()
@@ -1928,8 +1937,6 @@ UI.REALM_HELP = "Shares your character name, level, class, shard, dungeons, role
     .. "find you. Turn this off to stop all of it. When one of them has gone offline, "
     .. "the game would say \"No player named...\"; LFG Radar hides that line, only for names it just messaged."
 
-UI.SHARD_WORD = "shard" -- what players call the copies of the world the game splits them into
-
 -- " 48" after a name, grey for our own shard and amber for another; nothing when the shard is not known.
 function UI:ShardTag(shard)
     if not shard then return "" end
@@ -1953,9 +1960,14 @@ function UI:AddComposition(g)
         end
         GameTooltip:AddLine(string.format("%d in the group", g.size or 0), unpack(C.muted, 1, 3))
     elseif g.counts then
-        for _, role in ipairs(Logic.ROLES) do
-            local missing = (Logic.SLOTS[role] or 0) - (g.counts[role] or 0)
-            if missing > 0 then open[#open + 1] = (missing > 1 and missing .. " " or "") .. ROLE_WORD[role] end
+        local free, missing, slots = Logic.OpenRoles(g.counts, g.size, g.slots)
+        if slots > Logic.PARTY_SIZE then
+            if free > 0 then open[1] = free .. " more, any role" end
+        else
+            for _, role in ipairs(Logic.ROLES) do
+                local miss = missing[role]
+                if miss then open[#open + 1] = (miss > 1 and miss .. " " or "") .. ROLE_WORD[role] end
+            end
         end
     end
     if #open > 0 then GameTooltip:AddLine("Open: " .. table.concat(open, ", "), unpack(C.check, 1, 3)) end
@@ -2048,6 +2060,7 @@ function UI:CreateWhispers()
         x.label:SetText("x")
         action(x, "Close this conversation", function() self:CloseWhisper(b.key) end)
         b.close = x
+        b:Hide() -- shown once a conversation fills it
         f.names[i] = b
     end
     -- Clear all: every conversation and its history, after a second click to make sure.
@@ -2071,7 +2084,9 @@ function UI:CreateWhispers()
     f.clear = clear
     f.empty = Theme.Font(f, "GameFontDisableSmall", C.muted, "LEFT")
     f.empty:SetPoint("TOPLEFT", 14, -34)
-    f.empty:SetWidth(100)
+    f.empty:SetWidth(108)
+    f.empty:SetWordWrap(true) -- several lines in the narrow column, never cut off
+    f.empty:SetMaxLines(4)
     f.empty:SetText("Click a player in LFG Radar to whisper them here.")
 
     local log = CreateFrame("ScrollingMessageFrame", nil, f)
@@ -2256,8 +2271,18 @@ function UI:ClearWhispers()
 end
 
 -- Opens the whisper window, on one conversation (the newest when none is named), with text ready to send.
+-- Anything that goes wrong is said in chat, so it can be reported, instead of leaving a half-built window.
+local whisperErrorSaid
 function UI:OpenWhispers(key, text, choice, quiet)
     if self.combatHidden then self.combatHidden.openWhispers = { key, text, choice }; return end
+    local ok, err = pcall(self.FillWhispers, self, key, text, choice, quiet)
+    if not ok and not whisperErrorSaid then
+        whisperErrorSaid = true
+        print("|cffffd100LFG Radar:|r the whisper window hit an error. Please tell the author: " .. tostring(err))
+    end
+end
+
+function UI:FillWhispers(key, text, choice, quiet)
     local f = self.whispers or self:CreateWhispers()
     local core = self.core
     local chats, list = core:Chats(), {}
@@ -2407,17 +2432,10 @@ function UI:CreateSettings()
         local b = CreateFrame("Button", nil, f)
         b:SetSize(width or COL_W - 14, 18)
         b:SetPoint("TOPLEFT", x, y)
-        local box = Theme.Texture(b, "ARTWORK", C.border)
-        box:SetSize(12, 12)
-        box:SetPoint("LEFT", 0, 0)
-        local inner = Theme.Texture(b, "ARTWORK", C.frame, 1)
-        inner:SetSize(10, 10)
-        inner:SetPoint("CENTER", box, "CENTER")
-        local mark = Theme.Texture(b, "OVERLAY", C.gold)
-        mark:SetSize(6, 6)
-        mark:SetPoint("CENTER", box, "CENTER")
+        local check = Theme.CheckBox(b, 12)
+        check:SetPoint("LEFT", 0, 0)
         b.label = Theme.Font(b, "GameFontHighlightSmall", C.white, "LEFT")
-        b.label:SetPoint("LEFT", box, "RIGHT", 6, 0)
+        b.label:SetPoint("LEFT", check.ring, "RIGHT", 6, 0)
         b.label:SetPoint("RIGHT")
         b.label:SetText(label)
         local control = { selected = get }
@@ -2425,8 +2443,8 @@ function UI:CreateSettings()
         b:SetScript("OnClick", control.select)
         if tip then tooltip(b, function() GameTooltip:SetText(label, nil, nil, nil, nil, true); GameTooltip:AddLine(tip, 1, 1, 1, true) end) end
         refreshers[#refreshers + 1] = function()
-            local on, usable = get() and true or false, not enabled or enabled()
-            mark:SetShown(on)
+            local state, usable = get(), not enabled or enabled()
+            check:SetState(state == "some" and "some" or state and true or false)
             b.label:SetTextColor(unpack(usable and C.white or C.muted))
         end
         controls[label] = control
@@ -2533,6 +2551,10 @@ function UI:CreateSettings()
     y = check(x, y, "Share my listing with LFG Radar users", function() return db.share end, function() ns.Peers:SetOn(not db.share) end)
     y = check(x, y, "Also outside my guild, and with OpenGroup users", function() return db.shareRealm end,
         function() ns.Peers:SetRealm(not db.shareRealm) end, UI.REALM_HELP, function() return db.share end)
+    y = check(x, y, "Show listings LayerCake users pass on", function() return db.layerCake ~= false end,
+        function() ns.LayerCake:SetOn(db.layerCake == false) end,
+        "LayerCake is another addon that passes LFG listings between shards. LFG Radar only reads them; it sends nothing to LayerCake users. They show without a shard number. /radar lc says how many there are.",
+        function() return db.share and db.shareRealm end)
     y = heading(f, "Alerts", x, y - 4)
     -- A dropdown beside each sound: it shows the sound set now, and picking one plays it.
     local PICK_W = 112
@@ -2574,10 +2596,11 @@ function UI:CreateSettings()
     y = slider(x, y, "Highest level", 0, max, 1, function() return char.maxLevel or 0 end,
         function(v) core:SetLevels(char.minLevel, v > 0 and v or nil) end, levelText)
     local classes = Adapter.Classes()
-    for i, class in ipairs(classes) do
-        local cx = x + ((i - 1) % 3) * 84
+    y = check(x, y, "All classes", function() return core:ClassesState() end, function() core:ToggleAllClasses() end)
+    for i, class in ipairs(classes) do -- under "All classes", indented
+        local cx = x + 16 + ((i - 1) % 3) * 82
         local cy = y - math.floor((i - 1) / 3) * 20
-        check(cx, cy, class.name, function() return not char.hiddenClasses[class.file] end, function() core:ToggleClass(class.file) end, nil, nil, 82)
+        check(cx, cy, class.name, function() return not char.hiddenClasses[class.file] end, function() core:ToggleClass(class.file) end, nil, nil, 80)
     end
     y = y - math.ceil(#classes / 3) * 20
     button(x, y - 2, 120, "Clear filters", function() core:ClearFilters() end)

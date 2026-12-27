@@ -5,9 +5,10 @@ Fields to copy into the project form. The description starts below the line.
 - **Name:** LFG Radar
 - **Summary:** See which tanks, healers, DPS and groups are looking for your dungeon in the LFG tool at a glance, with role counts, class colors and one-click whispers.
 - **Logo:** `release/logo.png`
-- **File:** `release/LFGRadar-0.2.52.zip`
+- **File:** `release/LFGRadar-0.2.62.zip`
 - **Supported version:** WoW Forever 1.60.1
 - **Release type:** Beta
+- **Changelog (0.2.62):** A cleaner look for tick boxes: rounded, filled gold with a tick when on, and an "All" box at the top of each list that shows a dash when only some are ticked. "Show activities for every level" is an on/off switch at the top of the dungeon lists. LFG Radar opens empty when you are not listed, and the note about which dungeon an invite is for only shows while you are looking for a group. LFG Radar can also show listings that LayerCake users pass on from other shards (it only reads them, never sends). Raids show their open places properly, and the whisper window no longer opens empty once 25 conversations are kept.
 - **Changelog (0.2.52):** "Any for my level" no longer fails at levels with no dungeon suggested (under 13, or between ranges): it searches every dungeon there instead.
 - **Changelog (0.2.51):** Your listing is easier to change. Clicking the dungeon name at the top opens it with a list of tick boxes, so you can pick several dungeons; a new listing starts with the dungeon the window shows already ticked. List Self opens and closes the listing panel. List Me and Update Listing also refresh the search right away. Every dropdown now has LFG Radar's own look and follows the Text size setting. The whisper window gets a Clear all button (click twice). Ticks no longer reset while you are listed.
 - **Changelog (0.2.41):** An Invite button in the whisper window, beside Send, invites the person you are talking to.
@@ -58,7 +59,7 @@ Fields to copy into the project form. The description starts below the line.
 
 ---
 
-**See players on other shards.** Your LFG window only shows your own shard. LFG Radar users pass along what their LFG tool shows, so you see tanks, healers, DPS and groups from other shards too, including players who don't have the addon. The more people use it, the more everyone sees.
+**See players on other shards.** Your LFG window only shows your own shard. LFG Radar users pass along what their LFG tool shows, so you see tanks, healers, DPS and groups from other shards too, including players who don't have the addon. The more people use it, the more everyone sees. It also shows listings that LayerCake users pass on from other shards.
 
 LFG Radar replaces the game's LFG window. List yourself, browse any activity and find players, all in one place, grouped by Tank, Healer and DPS. It checks who is already in your party, opens the roles you still need, and folds the ones you have filled into a count.
 
@@ -68,6 +69,8 @@ It is made for WoW Forever.
 
 - **Replaces the LFG window.** The I key and the game's LFG button open LFG Radar, with the game's own sounds. You can switch this off in settings, and in combat the game's window opens as usual.
 - **My listing.** List yourself, update or delist, with activities, roles, playstyle, voice chat, new players welcome and a comment.
+- **Opens fresh.** When you are not listed, LFG Radar opens empty, so you only see what you search for.
+- **Easy lists.** Dungeon and class lists have one "All" box at the top: tick it for everything, untick it for nothing, and it shows a dash when only some are ticked. "Show activities for every level" is an on/off switch at the top of the dungeon lists.
 - **Browse** any dungeon, raid, quest, zone, battleground or custom activity, listed for it or not, and go back with one click.
 - **Who window** for /who searches, with whisper and invite.
 - **Only players you can group with.** Listings from other realm types (PvP, PvE, RP) are left out, and anyone the game says it can't find is hidden for 15 minutes.
@@ -117,7 +120,7 @@ If a party member's role shows as unknown, click the party line to set it.
 - **It shares results with the LFG window.** Refreshing here also changes the list there. If you search there for something else, LFG Radar marks its own list as old.
 - **Chat posts are read by simple rules.** Unusual wording or abbreviations can be missed or misread, and only channels you have joined are read.
 
-LFG Radar never sends chat or whispers for you, and it only invites or looks someone up when you choose that in the right-click menu. While you are listed in LFG and sharing is on, it sends other LFG Radar users a hidden addon message with what your listing shows: dungeons, level, class, roles and group size. It goes to your guild and, unless you turn it off, over a hidden LFGRadarNet channel to the rest of the realm.
+LFG Radar never sends chat or whispers for you, and it only invites or looks someone up when you choose that in the right-click menu. While you are listed in LFG and sharing is on, it sends other LFG Radar users a hidden addon message with what your listing shows: dungeons, level, class, roles and group size. It goes to your guild and, unless you turn it off, over a hidden LFGRadarNet channel to the rest of the realm. It only reads what LayerCake users pass on and never sends them anything; you can switch this off in settings.
 
 ## Feedback
 
