@@ -1,6 +1,6 @@
 # LFG Radar — Monitor Window UI Style Specification
 
-> **Design reference, from 0.2.62 on (Adrian's choice):** Apple's Human Interface Guidelines come first
+> **Design reference, from 0.2.62 on:** Apple's Human Interface Guidelines come first
 > (https://developer.apple.com/design/human-interface-guidelines/, add `.md` to a page address for text).
 > In LFG Radar's own colours: rounded windows with a soft shadow and a fine edge; capsule buttons, one gold
 > main action per view and quiet tinted others; rounded tick boxes (outline off, gold fill with a dark tick
