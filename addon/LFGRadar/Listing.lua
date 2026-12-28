@@ -13,19 +13,15 @@ local ROLE_TIP = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
 
 local function core() return UI.core end
 
--- A box like the settings window's: gold mark when on.
+-- A tick box like the settings window's: rounded, filled gold with a tick when on.
 local function checkBox(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(16, 16)
-    local box = Theme.Texture(b, "ARTWORK", C.border)
-    box:SetSize(12, 12)
-    box:SetPoint("LEFT", 0, 0)
-    local inner = Theme.Texture(b, "ARTWORK", C.frame, 1)
-    inner:SetSize(10, 10)
-    inner:SetPoint("CENTER", box, "CENTER")
-    b.mark = Theme.Texture(b, "OVERLAY", C.gold)
-    b.mark:SetSize(6, 6)
-    b.mark:SetPoint("CENTER", box, "CENTER")
+    local check = Theme.CheckBox(b, 12)
+    check:SetPoint("LEFT", 0, 0)
+    b.check = check
+    -- b.mark:SetShown(on) ticks or clears the box
+    b.mark = { shown = false, SetShown = function(self, on) self.shown = on and true or false; check:SetState(self.shown) end }
     return b
 end
 

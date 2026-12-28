@@ -302,7 +302,7 @@ function Theme.Capsule(parent, layer, sublevel)
     local left, mid, right = c.pieces[1], c.pieces[2], c.pieces[3]
     local function fit()
         local h = parent:GetHeight() or 0
-        local cap = math.min(h / 2, (parent:GetWidth() or 0) / 2)
+        local cap = h / 2
         left:SetSize(cap, h); right:SetSize(cap, h)
     end
     left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT")

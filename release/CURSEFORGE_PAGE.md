@@ -5,9 +5,10 @@ Fields to copy into the project form. The description starts below the line.
 - **Name:** LFG Radar
 - **Summary:** See which tanks, healers, DPS and groups are looking for your dungeon in the LFG tool at a glance, with role counts, class colors and one-click whispers.
 - **Logo:** `release/logo.png`
-- **File:** `release/LFGRadar-0.2.64.zip`
+- **File:** `release/LFGRadar-0.2.65.zip`
 - **Supported version:** WoW Forever 1.60.1
 - **Release type:** Beta
+- **Changelog (0.2.65):** The Roles and "New players welcome" tick boxes in My listing have the new rounded look too, and wide buttons keep evenly rounded ends.
 - **Changelog (0.2.64):** A thinner, lighter Refresh arrow.
 - **Changelog (0.2.63):** A cleaner, Apple-inspired look across the addon: rounded windows, capsule-shaped buttons with one gold main action, rounded text boxes, rounded count badges and a tick beside the picked item in lists.
 - **Changelog (0.2.62):** A cleaner look for tick boxes: rounded, filled gold with a tick when on, and an "All" box at the top of each list that shows a dash when only some are ticked. "Show activities for every level" is an on/off switch at the top of the dungeon lists. LFG Radar opens empty when you are not listed, and the note about which dungeon an invite is for only shows while you are looking for a group. LFG Radar can also show listings that LayerCake users pass on from other shards (it only reads them, never sends). Raids show their open places properly, and the whisper window no longer opens empty once 25 conversations are kept.

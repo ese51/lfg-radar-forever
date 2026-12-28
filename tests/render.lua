@@ -53,7 +53,7 @@ local assets = {
     ["check-ring"] = { WHITE, [[<rect x="1.25" y="1.25" width="13.5" height="13.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>]] },
     ["check-mark"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m4 8.25 2.75 2.75L12 5"/>]] },
     ["check-dash"] = { WHITE, [[<path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M4.5 8h7"/>]] },
-    ["switch-track"] = { WHITE, [[<rect x=".5" y=".5" width="15" height="15" rx="7.5" fill="currentColor"/>]] },
+    ["switch-track"] = { WHITE, [[<rect x=".25" y=".5" width="15.5" height="15" rx="3.75" ry="7.5" fill="currentColor"/>]] }, -- 64 x 32 in the game: ends are the outer quarters
     ["switch-knob"] = { WHITE, [[<circle cx="8" cy="8" r="6.5" fill="currentColor"/>]] },
     ["UI-Dialog-Icon-AlertNew"] = { WHITE, [[<path d="m8 1 7 13H1z" fill="currentColor"/><path stroke="#25180b" stroke-width="1.5" d="M8 5v4m0 1.5v1.5"/>]] },
 }
@@ -358,6 +358,7 @@ if arg[2] == "gallery" then
         { title = "Whisper window", whispers = true, gallery = true },
         { title = "Settings window", settings = true, gallery = true },
         { title = "Mini strip", mini = true },
+        { title = "Dungeon list", two = true, tall = true, drawer = true, padList = true, someTicked = true },
     }
 end
 
