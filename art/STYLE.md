@@ -1,4 +1,4 @@
-# LFG Radar — Monitor Window UI Style Specification
+# LFG Radar: Monitor Window UI Style Specification
 
 > **Design reference, from 0.2.62 on:** Apple's Human Interface Guidelines come first
 > (https://developer.apple.com/design/human-interface-guidelines/, add `.md` to a page address for text).
@@ -339,7 +339,7 @@ Replaces the full-background yellow block (which reduced text contrast) with a *
 When `core.db.minimized == true`:
 - `self.body:Hide()` hides the title bottom divider, activity bar, list well, rows, scroll indicator, party strip, status line, and resize grip.
 - Frame height locks to **`30px`** (`3px` top border + `24px` title bar + `3px` bottom border); width preserves `db.width or 240`.
-- The Minimize button swaps its glyph from the `8×2` horizontal dash (`—`) to the `8×7` hollow window restore box (`□`).
+- The Minimize button swaps its glyph from the `8×2` horizontal dash to the `8×7` hollow window restore box (`□`).
 - Title emblem, `"LFG Radar"`, Refresh button (responsive `60×18` or `20×18`), Restore, Minimalist view, and Settings buttons remain fully interactive, and `UI:Flash()` still illuminates the `30px` bar.
 
 
