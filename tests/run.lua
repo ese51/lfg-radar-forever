@@ -280,6 +280,18 @@ end },
     ui.frame:Trigger("OnMouseWheel", 1)
     eq(ui.rows[1], row); eq(row.header.shown, true); eq(row.player.shown, false)
 end },
+{ "/radar look picks a calm button look: text never dark on bright gold", function()
+    local core, ui = boot(); local old = print; print = function() end
+    for _, name in ipairs({ "tinted", "edged", "deep" }) do
+        SlashCmdList.LFGRADAR("look " .. name); eq(core.db.buttonLook, name)
+        local L = W.ns.Theme.Look(); local text, fill = L.normal[2], L.normal[1]
+        -- a filled (opaque) button has light text; a see-through one has gold text on the dark window
+        eq((text[1] + text[2] + text[3]) / 3 > .6, true)
+        if fill[4] >= 1 then eq((fill[1] + fill[2] + fill[3]) / 3 < .4, true) end
+    end
+    SlashCmdList.LFGRADAR("look nonsense"); eq(core.db.buttonLook, "deep")
+    print = old
+end },
 { "buttons repaint as one capsule, faded while busy", function()
     local core, ui = boot()
     local C = W.ns.Theme.Color
@@ -292,7 +304,7 @@ end },
     local ready = fill(ui.refresh)[4]
     core:Refresh(); flush()
     for _, piece in ipairs(ui.refresh.shape.pieces) do eq(piece.vertexColor[4], fill(ui.refresh)[4]) end
-    eq(fill(ui.refresh)[4] < ready, true) -- busy: faded
+    eq(ui.refresh.inactive, true); eq(ui.refresh.edge.pieces[1].shown == false or fill(ui.refresh)[4] < ready, true) -- busy: quieter
     local zebra = ui.rows[3]
     assert(zebra.bg.gradient)
     post{ name = "First", t = true }; post{ name = "Second", t = true }
@@ -913,8 +925,13 @@ end },
     radio("Far", "1H;S84"); radio("Near", "1L;1;60;PRIEST;H;1;0;0;0;S48"); radio("Old", "1L;1;60;MAGE;D;1;0;0;1"); radio("Bad", "1L;1;60;MAGE;D;1;0;0;1;S0"); flush()
     eq(Peers.heard.Far, nil); eq(Peers.heard.Near.shard, 48); eq(Peers.heard.Old ~= nil, true); eq(Peers.heard.Bad, nil)
     local lines = ui.ShardLines(core)
-    eq(lines[1], "Your shard: 48"); eq(lines[3]:match("^Shard 48 %(yours%): 1 user"), "Shard 48 (yours): 1 user"); eq(lines[4]:match("^Shard 84: 1 user"), "Shard 84: 1 user")
-    radio("Far", "1H;S48"); eq(#Peers:ShardList(), 1); advance(901); eq(#Peers:ShardList(), 0); eq(ui.ShardLines(core)[2], "No other LFG Radar users heard yet")
+    eq(lines[1], "Your shard: 48")
+    -- LFG Radar users counted on your shard, on others, and where not known (Old said no shard, Bad said 0)
+    eq(lines[2], "LFG Radar users heard in the last 15 minutes: 4"); eq(lines[3], "1 on your shard, 1 on other shards, 2 on a shard not known yet")
+    eq(lines[4]:match("^Shard 48 %(yours%): 1 LFG Radar user,"), "Shard 48 (yours): 1 LFG Radar user,"); eq(lines[5]:match("^Shard 84: 1 LFG Radar user,"), "Shard 84: 1 LFG Radar user,")
+    eq(SlashCmdList.LFGRADAR ~= nil, true); local old = print; print = function() end; SlashCmdList.LFGRADAR("users"); print = old
+    eq(ui.report.text:match("LFG Radar users heard in the last 15 minutes: 4") ~= nil, true)
+    radio("Far", "1H;S48"); eq(#Peers:ShardList(), 1); advance(901); eq(#Peers:ShardList(), 0); eq(ui.ShardLines(core)[2], "No other LFG Radar users heard in the last 15 minutes")
     W.ns.Peers:SetOn(false); eq(ui.ShardLines(core)[2], "Turn on sharing to hear from other users")
 end },
 { "OpenGroup users: hello and answer, their listings show once, ours goes to them", function()
@@ -924,7 +941,10 @@ end },
     og("Far-Other", "H1;84;60;0.6.3-beta;0.6.3-beta"); advance(1)
     eq(whispers("Far-Other")[1], "A1;48;58;;LFGRadar-?"); eq(#whispers("Far-Other"), 1)
     og("Far-Other", "H1;84;60;0.6.3-beta"); advance(1); eq(#whispers("Far-Other"), 1) -- one answer per 30 seconds
-    eq(ui.ShardLines(core)[3]:match("^Shard 84: 1 user"), "Shard 84: 1 user")
+    -- an OpenGroup user is counted apart from LFG Radar users
+    eq(ui.ShardLines(core)[2], "No other LFG Radar users heard in the last 15 minutes")
+    eq(ui.ShardLines(core)[3]:match("^Shard 84: 1 OpenGroup user,"), "Shard 84: 1 OpenGroup user,")
+    eq(ui.ShardLines(core)[4], "Also heard: 1 OpenGroup user and 0 LayerCake users")
     og("Far-Other", "L1;Anyone;3;84;58;1;10;0;PRIEST;2;2;1;0;0;;"); eq(#core.groups.HEALER, 1)
     eq(Link:Heard()["Far-Other"].shard, 84); eq(Link:Heard()["Far-Other"].og, true)
     og("Far-Other", "U1;Far-Other;2"); eq(#core.groups.HEALER, 1); og("Far-Other", "U1;Far-Other;3"); eq(#core.groups.HEALER, 0)
@@ -992,7 +1012,7 @@ end },
     local list = ui.listMenu; eq(list.shown, true)
     local row; for _, r in ipairs(list.rows) do if r.shown and r.item and r.item.text:find("Stratholme", 1, true) then row = r end end
     row.scripts.OnClick(row); eq(d.acts.label.text_:find("Stratholme", 1, true) ~= nil, true); eq(list.shown, true) -- ticks stay open
-    eq(row.mark.shown, true); eq(row.check.fill.shown, true)
+    eq(row.mark.shown, true); eq(row.check.mark.shown, true)
     d.style.scripts.OnClick(d.style); local pick; for _, r in ipairs(list.rows) do if r.item and r.item.text == "Competitive" then pick = r end end
     pick.scripts.OnClick(pick); eq(d.style.label.text_, "Competitive"); eq(list.shown, false) -- one choice: closes
     d.style.scripts.OnClick(d.style); eq(list.shown, true); d.style.scripts.OnClick(d.style); eq(list.shown, false) -- the button again closes it
@@ -1228,6 +1248,25 @@ end },
     eq(ui.ActivityText(core), "Browsing: Molten Core"); eq(W.searches[#W.searches].cat, 114); eq(W.searches[#W.searches].ids[1], 4)
     ui.browseButton.scripts.OnClick(ui.browseButton); eq(plain(ui.ActivityText(core)), "Raids: Molten Core"); eq(W.searches[#W.searches].cat, 114) -- not listed: what we looked at stays
     W.raids = nil
+end },
+{ "Browse: tick several dungeons to look at them together; All picks everything or nothing", function()
+    local core, ui = boot(); W.listed = false; core.db.everyLevel = true
+    local function click(b) b.scripts.OnClick(b) end
+    click(ui.browseButton); local s = ui.browseStrip
+    click(s.kind); W.menu.Dungeons.select(2); eq(core.browse.ids, nil)
+    click(s.acts); local m = W.menu
+    local all, first, second = m.order[2], m.order[3], m.order[4]
+    eq(all, "All"); eq(m[all].selected(), true) -- everything to start with
+    m[first].select(); eq(#core.browse.ids, 1); eq(m[first].selected(), true); eq(m[second].selected(), false) -- from All: just that one
+    m[second].select(); eq(#core.browse.ids, 2); eq(m[all].selected(), "some")
+    local last = W.searches[#W.searches]; eq(#last.ids, 2) -- one search for both
+    flush(); eq(ui.ActivityText(core), "Browsing: 2 activities"); eq(s.acts.label.text_:match("%+1$"), "+1")
+    m[second].select(); eq(#core.browse.ids, 1) -- untick
+    m[all].select(); eq(core.browse.ids, nil); eq(m[all].selected(), true) -- All: everything again
+    local searches = #W.searches
+    m[all].select(); eq(#core.browse.ids, 0); eq(#W.searches, searches) -- nothing ticked: no search
+    eq(ui.ActivityText(core), "Browsing: nothing ticked")
+    for i = 3, #m.order do m[m.order[i]].select() end; eq(core.browse.ids, nil) -- all ticked by hand: everything
 end },
 { "Browse: another activity in a strip, alerts stay with the listing, Back restores everything, the listing is untouched", function()
     local core, ui = boot(); W.entry = { 1 }; fire("LFG_LIST_ACTIVE_ENTRY_UPDATE"); flush()

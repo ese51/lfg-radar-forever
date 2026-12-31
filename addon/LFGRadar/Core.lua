@@ -49,7 +49,9 @@ end
 
 local function activityList(categoryID, activityID, everyLevel)
     local wanted, list = {}, {}
-    if activityID then
+    if type(activityID) == "table" then -- several picked in Browse
+        for i, id in ipairs(activityID) do list[i] = id end
+    elseif activityID then
         list[1] = activityID
     else
         for _, activity in ipairs(Adapter.Activities(categoryID, everyLevel)) do list[#list + 1] = activity.id end
@@ -65,7 +67,7 @@ end
 function Core:WantedActivities(own)
     local b = not own and self.browse
     if b then
-        if not b.wanted then b.wanted, b.list = activityList(b.categoryID, b.activityID, self.db.everyLevel) end
+        if not b.wanted then b.wanted, b.list = activityList(b.categoryID, b.ids, self.db.everyLevel) end
         return b.wanted, b.list
     end
     if self.wanted then return self.wanted, self.wantedList end
@@ -108,17 +110,22 @@ function Core:ChangeActivity(pickedFor)
     self:QueueRedraw()
 end
 
--- Browse: look at any type and activity from a click. The listing, what we look for and the alerts for the
--- listing stay as they are; StopBrowsing goes back to them with a new search.
-function Core:Browse(categoryID, activityID)
+-- Browse: look at any type and activities from a click. ids: nil for everything (for our level), one
+-- activity, or a list of them; an empty list waits for one to be ticked. The listing, what we look for and
+-- the alerts for the listing stay as they are; StopBrowsing goes back to them with a new search.
+function Core:Browse(categoryID, ids)
     if not self.browse then
         self.browse = {}
     end
     local b = self.browse
-    b.categoryID, b.activityID, b.wanted, b.list = categoryID, activityID, nil, nil
+    if type(ids) == "number" then ids = { ids } end
+    if ids then local copy = {}; for i, id in ipairs(ids) do copy[i] = id end; ids = copy end
+    b.categoryID, b.ids, b.wanted, b.list = categoryID, ids, nil, nil
+    b.activityID = ids and #ids == 1 and ids[1] or nil -- just one: shown by name
     self.wanted = nil -- "every level" may have changed
     dropSearch()
     self:ForgetResults()
+    if ids and #ids == 0 then self:QueueRedraw(); return end -- nothing ticked yet: nothing to search
     self:Refresh() -- a click, so searching is allowed here
     self:QueueRedraw()
 end
@@ -129,7 +136,7 @@ function Core:StopBrowsing()
     if not b then return end
     self.browse = nil
     -- Not listed: what was looked at last stays, as picking an activity did before. Listed: back to the listing.
-    if not self.listing and b.categoryID then
+    if not self.listing and b.categoryID then -- several ticked: back to everything for our level
         self.char.categoryID, self.char.activityID, self.char.pickedFor = b.categoryID, b.activityID, nil
     end
     self.wanted = nil
@@ -720,7 +727,7 @@ end
 
 -- True while only certain activities are wanted, not everything for our level.
 function Core:IsFiltered()
-    if self.browse then return self.browse.activityID ~= nil end
+    if self.browse then return self.browse.ids ~= nil end
     return self:FollowsListing() or self.char.activityID ~= nil
 end
 
@@ -1251,6 +1258,15 @@ SlashCmdList.LFGRADAR = function(text)
         UI:ResetPosition()
     elseif command == "mini" then
         UI:ToggleMini()
+    elseif command:match("^look") then
+        local name = command:match("^look%s+(%a+)")
+        if name and ns.Theme.Looks[name] then
+            Core.db.buttonLook = name
+            print("|cffffd100LFG Radar:|r Buttons will use the " .. name .. " look. Type /reload to see it.")
+        else
+            print("|cffffd100LFG Radar:|r /radar look tinted, /radar look edged or /radar look deep (now: "
+                .. (Core.db.buttonLook or ns.Theme.look) .. ")")
+        end
     elseif command == "shard" then
         local lines = {}
         local shard, from = Adapter.Shard()
@@ -1262,6 +1278,10 @@ SlashCmdList.LFGRADAR = function(text)
         lines[#lines + 1] = "LFG Radar " .. tostring(Core.version)
         for _, line in ipairs(lines) do print("|cffffd100LFG Radar:|r " .. line) end
         UI:ShowReport("/radar shard", lines)
+    elseif command == "users" then
+        local lines = UI.ShardLines(Core)
+        for _, line in ipairs(lines) do print("|cffffd100LFG Radar:|r " .. line) end
+        UI:ShowReport("/radar users", lines)
     elseif command == "w" or command == "whispers" then
         UI:OpenWhispers()
     elseif command == "lc" or command == "layercake" then

@@ -681,7 +681,7 @@ end
 function UI:GlowRefresh()
     local button = self.core.db.mini and self.miniRefresh or self.refresh
     if not button or not button:IsVisible() then return end
-    if not button.glow then button.glow, button.glowOverlay = Theme.Flash(button) end
+    if not button.glow then button.glow, button.glowOverlay = Theme.Flash(button, true) end
     button.glow:Stop()
     button.glowOverlay:Show()
     button.glow:Play()
@@ -1287,6 +1287,8 @@ function UI.ActivityText(core)
     local b = core.browse
     if b then -- plain and neutral: only a look, not what we are listed for
         local name = b.activityID and Adapter.ActivityName(b.activityID)
+        if b.ids and #b.ids > 1 then name = #b.ids .. " activities" end -- short, so it fits the top line
+        if b.ids and #b.ids == 0 then name = "nothing ticked" end
         return "Browsing: " .. (name or (Adapter.CategoryName(b.categoryID) or "?") .. (core.db.everyLevel and ", any" or ", any for my level"))
     end
     if core:FollowsListing() then
@@ -2363,12 +2365,30 @@ function UI.ShardLines(core)
         lines[#lines + 1] = "Turn on sharing to hear from other users"
         return lines
     end
-    local list = ns.Peers:ShardList()
-    lines[#lines + 1] = #list > 0 and "LFG Radar users heard in the last 15 minutes:" or "No other LFG Radar users heard yet"
-    for _, entry in ipairs(list) do
-        lines[#lines + 1] = string.format("Shard %d%s: %d %s, %s ago", entry.shard, entry.shard == mine and " (yours)" or "",
-            entry.users, entry.users == 1 and "user" or "users", Logic.Duration(GetTime() - entry.lastAt))
+    local function n(count, one, many) return string.format("%d %s", count, count == 1 and one or many) end
+    local c = ns.Peers:UserCounts(mine)
+    -- LFG Radar users first: on your shard, on others, and where the shard is not known
+    if c.radar == 0 then
+        lines[#lines + 1] = "No other LFG Radar users heard in the last 15 minutes"
+    else
+        local parts = { string.format("%d on your shard", c.radarMine) }
+        if c.radarOther > 0 then parts[#parts + 1] = string.format("%d on other shards", c.radarOther) end
+        if c.radarUnknown > 0 then parts[#parts + 1] = string.format("%d on a shard not known yet", c.radarUnknown) end
+        lines[#lines + 1] = string.format("LFG Radar users heard in the last 15 minutes: %d", c.radar)
+        lines[#lines + 1] = table.concat(parts, ", ")
     end
+    for _, entry in ipairs(ns.Peers:ShardList()) do
+        local who = {}
+        if entry.radar > 0 then who[#who + 1] = n(entry.radar, "LFG Radar user", "LFG Radar users") end
+        if entry.og > 0 then who[#who + 1] = n(entry.og, "OpenGroup user", "OpenGroup users") end
+        lines[#lines + 1] = string.format("Shard %d%s: %s, %s ago", entry.shard, entry.shard == mine and " (yours)" or "",
+            table.concat(who, ", "), Logic.Duration(GetTime() - entry.lastAt))
+    end
+    if c.og > 0 or c.layerCake > 0 then
+        lines[#lines + 1] = string.format("Also heard: %s and %s", n(c.og, "OpenGroup user", "OpenGroup users"),
+            n(c.layerCake, "LayerCake user", "LayerCake users"))
+    end
+    lines[#lines + 1] = "Only users who sent something are counted, not you."
     return lines
 end
 
@@ -2639,7 +2659,7 @@ function UI:CreateSettings()
         local over = #lines > #f.shardLines
         for i, line in ipairs(f.shardLines) do
             local text = lines[i]
-            if i == #f.shardLines and over then text = string.format("|cffe0a040and %d more shards: click to see all|r", #lines - i + 1) end
+            if i == #f.shardLines and over then text = string.format("|cffe0a040and %d more lines: click to see all|r", #lines - i + 1) end
             line:SetText(text or "")
         end
         more:SetShown(over)

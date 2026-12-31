@@ -5,9 +5,12 @@ Fields to copy into the project form. The description starts below the line.
 - **Name:** LFG Radar
 - **Summary:** See which tanks, healers, DPS and groups are looking for your dungeon in the LFG tool at a glance, with role counts, class colors and one-click whispers.
 - **Logo:** `release/logo.png`
-- **File:** `release/LFGRadar-0.2.65.zip`
+- **File:** `release/LFGRadar-0.2.69.zip`
 - **Supported version:** WoW Forever 1.60.1
 - **Release type:** Beta
+- **Changelog (0.2.69):** Browse can look at several dungeons at once: tick as many as you like under Activity, or use All to pick everything or nothing.
+- **Changelog (0.2.68):** See how many other LFG Radar users your addon has heard from in the last 15 minutes, on your shard and on others, in Settings > Shards or with /radar users. OpenGroup and LayerCake users are counted separately.
+- **Changelog (0.2.67):** Calmer buttons that are easier on the eyes: the main button is dark with gold text and a thin gold edge, instead of dark text on bright yellow. Ticked boxes are outlined in gold, and the Refresh reminder glows in the button's own rounded shape. Type /radar look tinted or /radar look deep to try two other looks.
 - **Changelog (0.2.65):** The Roles and "New players welcome" tick boxes in My listing have the new rounded look too, and wide buttons keep evenly rounded ends.
 - **Changelog (0.2.64):** A thinner, lighter Refresh arrow.
 - **Changelog (0.2.63):** A cleaner, Apple-inspired look across the addon: rounded windows, capsule-shaped buttons with one gold main action, rounded text boxes, rounded count badges and a tick beside the picked item in lists.
@@ -114,6 +117,7 @@ If a party member's role shows as unknown, click the party line to set it.
 - `/radar` shows or hides the window
 - `/radar mini` switches between the full window and the minimalist strip
 - `/radar reset` restores the default position and full window
+- `/radar users` shows how many other LFG Radar users your addon has heard from lately, on your shard and on others
 - `/radar nettest` tests if your realm carries addon messages on chat channels
 
 ## Known limits

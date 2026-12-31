@@ -178,19 +178,53 @@ function Peers:NoteShard(shard, name)
     noteShard(self, shard, name)
 end
 
--- { shard, users, lastAt } for each shard heard from lately, lowest shard first.
+-- An LFG Radar user (not OpenGroup) heard in the last 15 minutes.
+function Peers:IsRadarUser(name, now)
+    local at = self.radarAt[name]
+    return at and (now or GetTime()) - at <= SHARD_FORGET or false
+end
+
+-- { shard, users, radar, og, lastAt } for each shard heard from lately, lowest shard first.
+-- users: everyone; radar: LFG Radar users; og: the rest (OpenGroup users).
 function Peers:ShardList()
     local list, now = {}, GetTime()
     for shard, names in pairs(self.shards) do
-        local users, lastAt = 0, 0
+        local users, radar, lastAt = 0, 0, 0
         for name, at in pairs(names) do
             if now - at > SHARD_FORGET then names[name] = nil
-            else users, lastAt = users + 1, math.max(lastAt, at) end
+            else
+                users, lastAt = users + 1, math.max(lastAt, at)
+                if self:IsRadarUser(name, now) then radar = radar + 1 end
+            end
         end
-        if users > 0 then list[#list + 1] = { shard = shard, users = users, lastAt = lastAt } else self.shards[shard] = nil end
+        if users > 0 then list[#list + 1] = { shard = shard, users = users, radar = radar, og = users - radar, lastAt = lastAt }
+        else self.shards[shard] = nil end
     end
     table.sort(list, function(a, b) return a.shard < b.shard end)
     return list
+end
+
+-- How many other users were heard in the last 15 minutes. You are not counted, and nobody who stayed quiet.
+-- { radar, radarMine, radarOther, radarUnknown, og, layerCake }
+function Peers:UserCounts(myShard)
+    local now, c = GetTime(), { radar = 0, radarMine = 0, radarOther = 0, radarUnknown = 0, og = 0, layerCake = 0 }
+    local shardOf = {}
+    for _, entry in ipairs(self:ShardList()) do
+        c.og = c.og + entry.og
+        for name in pairs(self.shards[entry.shard] or {}) do shardOf[name] = entry.shard end
+    end
+    for name in pairs(self.radarAt) do
+        if self:IsRadarUser(name, now) then
+            c.radar = c.radar + 1
+            local shard = shardOf[name]
+            if not shard then c.radarUnknown = c.radarUnknown + 1
+            elseif shard == myShard then c.radarMine = c.radarMine + 1
+            else c.radarOther = c.radarOther + 1 end
+        end
+    end
+    local lc = ns.LayerCake
+    c.layerCake = lc and lc:On() and lc:Users() or 0
+    return c
 end
 
 -- A message from another user. viaNet: it came over the hidden channel. Returns true if the list changed.

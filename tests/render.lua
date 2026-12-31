@@ -54,6 +54,7 @@ local assets = {
     ["check-mark"] = { WHITE, [[<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m4 8.25 2.75 2.75L12 5"/>]] },
     ["check-dash"] = { WHITE, [[<path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M4.5 8h7"/>]] },
     ["switch-track"] = { WHITE, [[<rect x=".25" y=".5" width="15.5" height="15" rx="3.75" ry="7.5" fill="currentColor"/>]] }, -- 64 x 32 in the game: ends are the outer quarters
+    ["pill-ring"] = { WHITE, [[<rect x="1" y="1.2" width="14" height="13.6" rx="3.4" ry="6.8" fill="none" stroke="currentColor" stroke-width="1.4"/>]] },
     ["switch-knob"] = { WHITE, [[<circle cx="8" cy="8" r="6.5" fill="currentColor"/>]] },
     ["UI-Dialog-Icon-AlertNew"] = { WHITE, [[<path d="m8 1 7 13H1z" fill="currentColor"/><path stroke="#25180b" stroke-width="1.5" d="M8 5v4m0 1.5v1.5"/>]] },
 }
@@ -134,7 +135,8 @@ local function drawText(region, id, x, y, w, h)
         clip = (' clip-path="url(#%s)"'):format(id)
     end
     write(('<text class="font" x="%.3f" y="%.3f" text-anchor="%s" font-size="%g" fill="%s"%s' .. (#inline > 0 and ' style="white-space:pre"' or "") .. '>')
-        :format(x + w * align[2], y + h / 2 + size * .34, align[1], size, color(region.textColor or WHITE), clip))
+        :format(x + w * align[2], y + h / 2 + size * .34, align[1], size, color(region.textColor or WHITE),
+            clip .. (type(region.shadowOffset) == "table" and region.shadowOffset[1] == 0 and region.shadowOffset[2] == 0 and ' style="text-shadow:none"' or "")))
     if value ~= original then write("<title>", escape(original), "</title>") end
     local left = value ~= original and #value - #"…" or #value
     for _, seg in ipairs(segments) do
@@ -327,6 +329,8 @@ local scenarios = {
     { title = "Listed for two dungeons", two = true, tall = true, groups = true, filled = true },
     { title = "My listing open", two = true, tall = true, groups = true, filled = true, drawer = true },
     { title = "Browsing", two = true, tall = true, groups = true, filled = true, browse = true },
+    { title = "Browsing two dungeons", two = true, tall = true, groups = true, filled = true, browse = { 2, 1 } },
+    { title = "Browsing two dungeons, the Activity list", two = true, tall = true, groups = true, filled = true, browse = { 2, 1 }, browseMenu = true },
     { title = "Settings window", settings = true },
     { title = "Whisper window", whispers = true },
     { title = "Who window", who = true },
@@ -348,6 +352,19 @@ local scenarios = {
     { title = "Mini · no party data yet", mini = true, noParty = true },
 }
 
+-- luajit tests/render.lua out.html looks: the three button looks side by side, in each state.
+if arg[2] == "looks" then
+    scenarios = {}
+    for _, look in ipairs({ "tinted", "edged", "deep" }) do
+        for _, s in ipairs({
+            { title = look .. " · ready, reminder glow", glow = true },
+            { title = look .. " · mouse over Refresh", hover = true },
+            { title = look .. " · searching", searching = true },
+            { title = look .. " · My listing", two = true, tall = true, drawer = true },
+        }) do s.look = look; scenarios[#scenarios + 1] = s end
+    end
+end
+
 -- luajit tests/render.lua out.html gallery: the few pictures for the CurseForge page, made-up players only.
 if arg[2] == "gallery" then
     scenarios = {
@@ -359,6 +376,7 @@ if arg[2] == "gallery" then
         { title = "Settings window", settings = true, gallery = true },
         { title = "Mini strip", mini = true },
         { title = "Dungeon list", two = true, tall = true, drawer = true, padList = true, someTicked = true },
+        { title = "Browsing two dungeons", two = true, tall = true, groups = true, filled = true, browse = { 2, 1 } },
     }
 end
 
@@ -383,12 +401,14 @@ small { font-weight: 400; margin-left: 6px; color: #c7bba5 }
 
 for index, scenario in ipairs(scenarios) do
     local db = { width = scenario.narrow and 190 or scenario.wide and 340 or nil, height = scenario.gallery and 480 or (scenario.groups or scenario.chat) and 270 or scenario.tall and 330 or nil, flash = false, sound = false, realmNotice = true,
-        minimized = scenario.minimized, mini = scenario.mini }
+        minimized = scenario.minimized, mini = scenario.mini, buttonLook = scenario.look }
     local core, ui, world, ns = client.boot({ db = db }, { locked = scenario.noParty })
     local Peers = ns.Peers
     if not scenario.empty and not scenario.noParty then populate(core, scenario, world) end
     if scenario.stale then client.advance(121) end
     if scenario.searching then core:Refresh(); client.flush() end
+    if scenario.hover then ui.refresh.hovered = true; ui.refresh:Paint() end
+    if scenario.glow then ui:GlowRefresh() end
     if scenario.paused then
         world.locked = true
         client.fire("ADDON_RESTRICTION_STATE_CHANGED")
@@ -397,7 +417,10 @@ for index, scenario in ipairs(scenarios) do
     if scenario.settings then
         if scenario.gallery then
             core.shardSeen = 48
-            for i, name in ipairs({ "Moonwhisper", "Thalric", "Brightmane", "Duskfang", "Oreheart" }) do Peers:NoteShard(i <= 1 and 48 or 84, name) end
+            for i, name in ipairs({ "Moonwhisper", "Thalric", "Brightmane", "Duskfang", "Oreheart" }) do
+                Peers:NoteShard(i <= 1 and 48 or 84, name)
+                if i ~= 2 then Peers.radarAt[name] = GetTime() end -- Thalric: an OpenGroup user
+            end
         end
         ui:OpenSettings()
     end
@@ -428,8 +451,10 @@ for index, scenario in ipairs(scenarios) do
     end
     if scenario.browse then -- listed for both, looking at Stratholme alone
         ui:ToggleBrowse(true)
-        core:Browse(2, 2)
+        if type(scenario.browse) == "table" then core.db.everyLevel = true end
+        core:Browse(2, type(scenario.browse) == "table" and scenario.browse or 2)
         client.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); client.flush()
+        if scenario.browseMenu then local b = ui.browseStrip.acts; b.scripts.OnClick(b) end
     end
     if scenario.who then
         ui:OpenWho(); ui.who.box:SetText("52-60"); ui.who.waiting = true
@@ -447,7 +472,7 @@ for index, scenario in ipairs(scenarios) do
         ui:ShowInvite("Kaelthorn", { activityIDs = { 1 }, size = 4, slots = 5, counts = { TANK = 1, HEALER = 0, DAMAGER = 3 },
             from = "the LFG tool", age = 40, current = true }, true) end
     end
-    snapshot(index, scenario.title, scenario.padList and ui.listMenu or scenario.who and ui.who or scenario.invite and ui.invite or scenario.settings and ui.settingsWindow or scenario.whispers and ui.whispers or scenario.mini and ui.miniFrame or ui.frame, world)
+    snapshot(index, scenario.title, (scenario.padList or scenario.browseMenu) and ui.listMenu or scenario.who and ui.who or scenario.invite and ui.invite or scenario.settings and ui.settingsWindow or scenario.whispers and ui.whispers or scenario.mini and ui.miniFrame or ui.frame, world)
 end
 write("</main></body></html>\n")
 output:close()

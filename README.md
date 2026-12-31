@@ -4,7 +4,7 @@ A small World of Warcraft Forever addon (interface 16001) that lists solo player
 under the roles your party still needs, the other groups looking for members, LFG and LFM posts from chat, and
 guild members who use the addon. It can also list you or your group, for several dungeons at once.
 
-Download it from CurseForge: https://www.curseforge.com/wow/addons/lfg-radar-forever (current version 0.2.65).
+Download it from CurseForge: https://www.curseforge.com/wow/addons/lfg-radar-forever (current version 0.2.69).
 
 - Spec: [docs/MVP_SPEC.md](docs/MVP_SPEC.md)
 - Client research and limits: [docs/PHASE0_FINDINGS.md](docs/PHASE0_FINDINGS.md)

@@ -149,10 +149,14 @@ function Theme.CheckBox(parent, size)
     -- state: true, false or "some"
     function box:SetState(state)
         local on, some = state == true, state == "some"
-        self.ring:SetShown(not (on or some))
-        self.fill:SetShown(on or some)
-        self.mark:SetShown(on)
-        self.dash:SetShown(some)
+        local tick = Theme.Look().tick
+        local lit = on or some
+        self.ring:SetShown(not lit or tick[1] ~= nil)
+        self.ring:SetVertexColor(unpack(lit and tick[1] or C.border))
+        self.fill:SetShown(lit and tick[2] ~= nil)
+        if tick[2] then self.fill:SetVertexColor(unpack(tick[2])) end
+        self.mark:SetShown(on); self.mark:SetVertexColor(unpack(tick[3]))
+        self.dash:SetShown(some); self.dash:SetVertexColor(unpack(tick[3]))
     end
     box:SetState(false)
     return box
@@ -171,7 +175,7 @@ function Theme.Switch(parent, width, height)
     function sw:SetShown(on) self.track:SetShown(on); self.knob:SetShown(on) end
     function sw:SetState(on)
         self.on = on and true or false
-        self.track:SetVertexColor(unpack(on and C.gold or { .33, .29, .24, 1 }))
+        self.track:SetVertexColor(unpack(on and Theme.Look().track or { .33, .29, .24, 1 }))
         self.knob:SetVertexColor(unpack(on and { 1, .98, .92, 1 } or C.primary))
         self.knob:ClearAllPoints()
         self.knob:SetPoint(on and "RIGHT" or "LEFT", self.track, on and "RIGHT" or "LEFT", on and -1 or 1, 0)
@@ -290,12 +294,12 @@ function Theme.Rounded(parent, layer, sublevel, file, radius, inset)
 end
 
 -- A capsule (fully rounded ends) of any width, from the switch track cut in three: Apple's button shape.
-function Theme.Capsule(parent, layer, sublevel)
+function Theme.Capsule(parent, layer, sublevel, file)
     local c = { pieces = {} }
     local cuts = { { 0, .25 }, { .25, .75 }, { .75, 1 } }
     for i = 1, 3 do
         local tex = parent:CreateTexture(nil, layer, nil, sublevel)
-        tex:SetTexture(MEDIA .. "switch-track")
+        tex:SetTexture(MEDIA .. (file or "switch-track"))
         tex:SetTexCoord(cuts[i][1], cuts[i][2], 0, 1)
         c.pieces[i] = tex
     end
@@ -335,15 +339,41 @@ function Theme.Window(frame)
     frame.SetBackdropColor = function(self, ...) self.backdropColor = { ... }; panel:SetColor(...) end
 end
 
+-- The look of the main button and of what is ticked or on. Three calm choices, none dark-on-bright:
+--   tinted: a soft gold wash with gold text, as Apple's tinted buttons
+--   edged:  a dark button with gold text and a thin gold edge (the default)
+--   deep:   a deep amber fill with white text
+-- Each state: { fill, text, edge or nil }. Tick: { ring, fill, mark } when on.
+local GOLD_TEXT = { 1, .86, .42, 1 }
+Theme.Looks = {
+    tinted = {
+        normal = { { 1, .82, .25, .20 }, GOLD_TEXT }, hover = { { 1, .82, .25, .30 }, { 1, .93, .66, 1 } },
+        down = { { 1, .82, .25, .13 }, GOLD_TEXT }, glow = { 1, .82, .25, .35 },
+        tick = { { 1, .82, .25, .9 }, { 1, .82, .25, .22 }, GOLD_TEXT }, track = { 1, .82, .25, .45 },
+    },
+    edged = {
+        normal = { { 1, .82, .25, .05 }, GOLD_TEXT, { 1, .82, .25, .70 } }, hover = { { 1, .82, .25, .12 }, { 1, .93, .66, 1 }, { 1, .86, .4, 1 } },
+        down = { { 1, .82, .25, .02 }, GOLD_TEXT, { 1, .82, .25, .5 } }, glow = { 1, .82, .25, .25 },
+        tick = { { 1, .82, .25, .9 }, nil, GOLD_TEXT }, track = { 1, .82, .25, .30 },
+    },
+    deep = {
+        normal = { { .56, .39, .09, 1 }, { 1, .97, .90, 1 } }, hover = { { .64, .45, .12, 1 }, C.white },
+        down = { { .47, .32, .07, 1 }, { 1, .97, .90, 1 } }, glow = { .80, .58, .18, .45 },
+        tick = { nil, { .56, .39, .09, 1 }, { 1, .97, .90, 1 } }, track = { .56, .39, .09, 1 },
+    },
+}
+Theme.look = "edged"
+-- /radar look tinted|edged|deep picks one (kept per account), to try them in the game
+function Theme.Look()
+    local core = ns.Core
+    local name = core and core.db and core.db.buttonLook or Theme.look
+    return Theme.Looks[name] or Theme.Looks.edged
+end
+
 -- Buttons as Apple draws them: a capsule. The main action is filled gold with dark text; others are a
 -- quiet light tint with light text. { fill colour, icon and text colour } per state.
-local INK = { .10, .075, .03, 1 }
-local primary = {
-    normal = { { 1, .82, .25, 1 }, INK },
-    hover = { { 1, .88, .45, 1 }, INK },
-    down = { { .85, .68, .18, 1 }, INK },
-    disabled = { { 1, 1, 1, .08 }, { .50, .47, .42, 1 } },
-}
+local primary = setmetatable({ disabled = { { 1, 1, 1, .06 }, { .50, .47, .42, 1 } } },
+    { __index = function(_, state) return Theme.Look()[state] end })
 local secondary = {
     normal = { { 1, 1, 1, .09 }, { .941, .902, .824, 1 } },
     hover = { { 1, 1, 1, .16 }, C.white },
@@ -377,12 +407,17 @@ function Theme.Chrome(parent, width, height, isPrimary)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
     button.shape = Theme.Capsule(button, "BACKGROUND")
+    button.edge = Theme.Capsule(button, "BORDER", 0, "pill-ring")
     button.content = CreateFrame("Frame", nil, button)
     local styles = isPrimary and primary or secondary
     button.Paint = function(self)
         local down = self.pressed and not self.inactive
         local style = styles[self.inactive and "disabled" or down and "down" or self.hovered and "hover" or "normal"]
         self.shape:Fit(); self.shape:SetColor(unpack(style[1]))
+        self.edge:Fit(); self.edge:SetShown(style[3] ~= nil)
+        if style[3] then self.edge:SetColor(unpack(style[3])) end
+        -- no dark shadow under text on a filled button: it blurs the letters
+        if self.label and isPrimary then self.label:SetShadowOffset(0, 0) end
         Theme.PlaceContent(self.content, self, down and 1 or 0, down and -1 or 0)
         if self.icon then self.icon:SetVertexColor(unpack(self.iconTint or style[2])) end
         if self.label then self.label:SetTextColor(unpack(style[2])) end
@@ -447,13 +482,21 @@ function Theme.SetStatus(badge, state)
     badge.state = state
 end
 
-function Theme.Flash(frame)
+function Theme.Flash(frame, pill)
     local overlay = CreateFrame("Frame", nil, frame)
-    Theme.Inset(overlay, frame, 3)
     overlay:SetFrameLevel(frame:GetFrameLevel() + 12)
+    if pill then
+        -- on a button: a soft wash and a thin edge in the button's own pill shape, a little outside it
+        Theme.Inset(overlay, frame, -2)
+        Theme.Capsule(overlay, "BACKGROUND", 0):SetColor(unpack(Theme.Look().glow))
+        Theme.Capsule(overlay, "BORDER", 0, "pill-ring"):SetColor(1, .86, .4, .85)
+    else
+        Theme.Inset(overlay, frame, 3)
+    end
     local wash = Theme.Fill(overlay, "BACKGROUND")
     Theme.Gradient(wash, "VERTICAL", { 1, .82, 0, .06 }, { 1, .82, 0, .30 })
-    for _, point in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+    wash:SetShown(not pill)
+    for _, point in ipairs(pill and {} or { "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
         local rim
         if point == "TOP" or point == "BOTTOM" then
             rim = Theme.Rule(overlay, point, C.gold, 3)

@@ -384,23 +384,52 @@ function UI:CreateBrowse()
     end)
     y = y - LINE
 
-    strip.acts = choice(strip, y, "Activity", "Pick one to see who is looking for it", function(owner)
+    strip.acts = choice(strip, y, "Activity", "Tick one or more to see who is looking for them", function(owner)
         local c = core()
         local categoryID = c:Category()
         UI.Menu(owner, function(_, root)
             root:CreateTitle("Activity")
             if root.SetScrollMode then root:SetScrollMode(400) end
-            local function isSelected(id) return c.browse ~= nil and (c.browse.activityID or 0) == id end
-            local function select(id) c:Browse(categoryID, id ~= 0 and id or nil) end
             -- At the top, so it is quick to switch on and off however long the list is.
             root:CreateSwitch("Show activities for every level", function() return c.db.everyLevel end, function()
                 c.db.everyLevel = not c.db.everyLevel
-                if c.browse then c:Browse(c.browse.categoryID, c.browse.activityID) else c:ChangeActivity(c.char.pickedFor) end
+                if c.browse then c:Browse(c.browse.categoryID, c.browse.ids) else c:ChangeActivity(c.char.pickedFor) end
             end)
             root:CreateDivider()
-            root:CreateRadio(c.db.everyLevel and "Any" or "Any for my level", isSelected, select, 0)
-            for _, activity in ipairs(Adapter.Activities(categoryID, c.db.everyLevel)) do
-                root:CreateRadio(UI.Fitted(activity.id, activity.name), isSelected, select, activity.id)
+            -- Tick several to look at them together. "All" (nothing narrowed) is everything shown.
+            local shown = Adapter.Activities(categoryID, c.db.everyLevel)
+            local function ticked(id)
+                local b = c.browse
+                if not b then return false end
+                if not b.ids then return true end
+                for _, picked in ipairs(b.ids) do if picked == id then return true end end
+                return false
+            end
+            local function state()
+                local b = c.browse
+                if not b then return false end
+                if not b.ids then return true end
+                local count = 0
+                for _, activity in ipairs(shown) do if ticked(activity.id) then count = count + 1 end end
+                return #shown > 0 and count == #shown or count > 0 and "some"
+            end
+            local items = root:CreateAllCheckbox(c.db.everyLevel and "All" or "All for my level", state, function()
+                c:Browse(categoryID, state() == true and {} or nil)
+            end)
+            for _, activity in ipairs(shown) do
+                local id = activity.id
+                items:CreateCheckbox(UI.Fitted(id, activity.name), function() return ticked(id) end, function()
+                    -- From everything (nothing narrowed yet), a click picks just that one; more ticks add to it.
+                    if c.browse and not c.browse.ids then return c:Browse(categoryID, { id }) end
+                    local ids = {}
+                    for _, other in ipairs(shown) do
+                        local on = ticked(other.id)
+                        if other.id == id then on = not on end
+                        if on then ids[#ids + 1] = other.id end
+                    end
+                    if #ids == #shown then ids = nil end -- every one ticked: everything
+                    c:Browse(categoryID, ids)
+                end, id)
             end
         end)
     end)
@@ -427,7 +456,9 @@ function UI:RenderBrowse()
     strip.kind.label:SetText(Adapter.CategoryName(c:Category()) or "Choose")
     local b = c.browse
     local name = b and b.activityID and UI.Fitted(b.activityID, Adapter.ActivityName(b.activityID))
-    strip.acts.label:SetText(not b and "|cff9c917ePick one to look at|r" or name or (c.db.everyLevel and "Any" or "Any for my level"))
+    if b and b.ids and #b.ids > 1 then name = (UI.Fitted(b.ids[1], Adapter.ActivityName(b.ids[1])) or "?") .. " +" .. (#b.ids - 1) end
+    if b and b.ids and #b.ids == 0 then name = "|cff9c917eTick one or more|r" end
+    strip.acts.label:SetText(not b and "|cff9c917ePick one or more to look at|r" or name or (c.db.everyLevel and "Any" or "Any for my level"))
 end
 
 -- Opens or closes the Browse strip. Browsing itself goes on until Back (UI:BrowseBack).

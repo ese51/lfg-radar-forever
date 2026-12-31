@@ -272,7 +272,7 @@ local properties = {
     SetBackdropBorderColor = "backdropBorder", SetBlendMode = "blend", SetDesaturated = "desaturated",
     SetEnabled = "enabled", SetMultiLine = "multiLine", SetFrameLevel = "frameLevel", SetJustifyH = "justify", SetMaxLines = "maxLines",
     SetRotation = "rotation", SetScale = "scale", SetTexCoord = "coords", SetText = "text_",
-    SetTextColor = "textColor", SetWordWrap = "wordWrap", EnableMouse = "mouseEnabled",
+    SetTextColor = "textColor", SetShadowOffset = "shadowOffset", SetWordWrap = "wordWrap", EnableMouse = "mouseEnabled",
     RegisterForClicks = "clicks", RegisterForDrag = "drags", SetResizable = "resizable",
 }
 for method, field in pairs(properties) do
